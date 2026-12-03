@@ -355,13 +355,25 @@ for the H19 (or Zenith Z19) work:
 
 **Keyboard.** The Plus keyboard with its keypad and arrows, in five layouts:
 US, British, German, French and Spanish. The international layouts have
-dead keys for accents, and Option gives the characters engraved on the front
-of the keys. Command works as Control. The Mac has no Esc key: use the
+dead keys for accents, and Option gives characters the keycaps lack. Command
+works as Control. The Mac has no Esc key: use the
 keypad's Clear key or Ctrl+[. The arrows send ^^ (up), ^_ (down), ^] (right)
 and BS (left, the same as Backspace).
 
-Only the Spanish layout has been checked on a real keyboard. The British,
-German and French layouts follow Apple's ISO layouts from memory.
+The Spanish layout is copied from the keycaps of a real Spanish Mac Plus
+keyboard, which has the same shape as the US one. Shift on the number row
+gives `¡ ¿ # $ % / & * ( )`. The keys right of `0` are `- _` and `= +`, and
+right of `P` are `´ º` (´ is a dead key) and `[ {`. `Ñ` and `] }` follow
+`L`, the top left key is `Ç`, the bottom row ends `, ?`, `. !`, `; :`, and
+`' "` sits beside the space bar. With Option: `\` on 6, `|` on 7, `@` on G,
+`~` on Ñ, `<` and `>` on `,` and `.`, `ª` and a dead `¨` on the `´` key, and
+dead `` ` `` and `^` on the `[` key. An accent followed by a space, or typed
+twice, gives the accent alone.
+
+The British, German and French layouts are unverified. They follow Apple's
+ISO layouts from memory, and an ISO keyboard has a key more than the Plus,
+beside the left Shift. If the Plus keyboards of those countries were laid
+out again on the US shape, as the Spanish one was, these layouts are wrong.
 
 **Serial ports.** Both run at 9600 baud, 8 data bits, no parity and 1 stop
 bit. LIST goes to the printer port, with handshake; PUNCH and READER use the

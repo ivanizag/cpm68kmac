@@ -10,14 +10,17 @@ the event record; the BIOS turns code and modifiers into a character with the
 setup.c).  Characters are ISO 8859-1.
 
 Layouts are written in terms of the raw key codes of the US (domestic) Plus
-keyboard.  The international (ISO) Plus keyboard sends the same code for the
-key in the same place (checked on a Spanish one: Return, the key left of it
-and the bottom row); its top left key sends $32, as the US ` does, and the
-extra key beside the left Shift $0A, which the US keyboard does not use.
+keyboard.  The Spanish Plus keyboard has exactly the US shape, with the same
+keys in the same places sending the same codes: only its keycaps differ
+(checked on a real one, and its layout below is copied from its keycaps).
+The British, German and French layouts were written for Apple's ISO
+keyboards, which have one key more, beside the left Shift ($0A): no Plus
+keyboard has been seen with it, so what is only on that key may be out of
+reach.
 
 Modifiers: Command is Control.  In the US layout Option is Control too; in
-the others Option gives the characters engraved on the front of the keycaps
-(@ # [ ] and so on), and acts as Control on keys that have none.
+the others Option gives characters the keycaps do not have (@ \\ | and so
+on), and acts as Control on keys that give nothing with it.
 
 Layout table (1024 bytes):
     0   name, 8 bytes, NUL padded
@@ -110,15 +113,20 @@ def fr():
 
 
 def es():
-    """Spanish, after Apple's Spanish ISO layout.  Unverified."""
+    """Spanish: the keycaps of the Spanish Mac Plus keyboard, key by key.
+    Option is ours, as the keycaps show nothing for it: \\ | @ ~ where
+    Apple's (legacy) Spanish layout has them, Option-6, 7, G and Ñ; < >
+    with Option on , and .; the dead keys the keycaps lack, ` ^ ¨, and ª
+    beside ´ º."""
     return iso('ES', 'Spanish', {
-        '1': '1!|', '2': '2"@', '3': '3·#', '4': '4$¢', '5': '5%',
-        '6': '6&¬', '7': '7/÷', '8': '8(', '9': '9)', '0': '0=',
-        '-': "'?´", '=': '¡¿',
-        '[': ['DEAD`', 'DEAD^', '['], ']': '+*]',
-        ';': 'ñÑ~', "'": ['DEAD´', 'DEAD¨', '{'], '\\': 'çÇ}',
-        ',': ',;', '.': '.:', '/': '-_'},
-        [(0x32, 'ºª\\°'), (0x0A, '<>')])
+        '`': 'çÇ',
+        '1': '1¡', '2': '2¿', '3': '3#', '4': '4$', '5': '5%',
+        '6': '6/\\', '7': '7&|', '8': '8*', '9': '9(', '0': '0)',
+        '-': '-_', '=': '=+',
+        '[': ['DEAD´', 'º', 'ª', 'DEAD¨'], ']': ['[', '{', 'DEAD`', 'DEAD^'],
+        ';': 'ñÑ~', "'": ']}',
+        ',': ',?<', '.': '.!>', '/': ';:', '\\': '\'"',
+        'g': 'gG@'})
 
 
 LAYOUTS = [us(), uk(), de(), fr(), es()]
