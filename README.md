@@ -83,8 +83,14 @@ driver. `cbios` at the end of `bios.c` dispatches every BIOS function:
 - **Memory and exceptions** (GMRTA, SETXVECT) are new code. SETXVECT refuses
   to change the vectors the ROM needs: the A-line trap and the interrupt
   autovectors.
-- **Function 23** is new and not part of CP/M: it gives `SETUP` the address
-  of the settings in memory.
+- **Functions 50 to 52** are new and not part of CP/M. They are numbered
+  apart from DRI's 0 to 22, so it is clear which are ours. Programs call
+  them with BDOS 50, the direct BIOS call:
+  - 50 gives `SETUP` the address of the settings in memory.
+  - 51 ejects the disk in a drive (D1: 0 for A:, 1 for B:), after writing
+    back what the disk cache holds of it. It returns 0 or the Mac error.
+  - 52 tells whether there is a disk in a drive (1 or 0), from the
+    driver's drive status, without reading the disk.
 
 ### The disk format
 
@@ -180,6 +186,30 @@ python3 tools/mkmacfont.py SYSTEM.DSK build/monaco.s
 `SYSTEM.DSK` can be a 400K or 800K disk image holding a System file, a
 System resource fork, or a MacBinary file. See `tools/mkmacfont.py`.
 
+### A hard disk for a BlueSCSI
+
+Without a way to write a floppy from a PC, the Mac can make its own CP/M
+floppy. `./dmake hd` builds `cpm68k.hda`, a 20MB hard disk image for a
+BlueSCSI or another SCSI disk emulator. It starts the Mac in System 6.0.8,
+and has CP/M Disk Maker on it: a small Mac application that writes the
+CP/M boot disk on a floppy.
+
+1. Copy `cpm68k.hda` to the BlueSCSI's SD card, named for the SCSI ID it
+   should have, for example `HD00_512.hda`.
+2. Start the Mac from it and open CP/M Disk Maker, on the CP/M Maker disk.
+3. Insert an 800K floppy (everything on it is erased) and press Return. The
+   program formats it, writes CP/M, reads it back to check it and ejects
+   it.
+4. Restart with the floppy in the internal drive.
+
+The CP/M on the hard disk is the `cpm68k.dsk` of the same build, with the
+same options (`./dmake hd LAYOUT=ES` and so on).
+
+System 6.0.8 and Apple's SCSI driver are not part of this project: the
+first `./dmake hd` downloads them, from the test images of the izmac
+emulator at a fixed commit, checks their SHA-256 and keeps them in
+`build/cache`. See `tools/mkhd.py`.
+
 ### Other targets
 
 - `./dmake testdisk` makes `build/tests.dsk`, the system disk with the test
@@ -231,14 +261,22 @@ German and French layouts follow Apple's ISO layouts from memory.
 bit. LIST goes to the printer port, with handshake; PUNCH and READER use the
 modem port. In PIP the punch is `AXO:` and the reader `AXI:`.
 
-**BIOS.** All CP/M-68K 1.3 BIOS functions, plus function 23, which `SETUP`
-uses to find the settings. The test suite calls every BIOS and BDOS function
+**BIOS.** All CP/M-68K 1.3 BIOS functions, plus functions 50 to 52 of our
+own: the settings for `SETUP`, eject, and whether a drive has a disk. The test suite calls every BIOS and BDOS function
 and checks the results.
 
 **On the boot disk:**
 
 - `SETUP` chooses the keyboard layout and the background, and saves them on
   the disk.
+- `EJECT` ejects the disk in the current drive, or `EJECT B:` the one in
+  B:. When it is the current drive, it waits for another disk before CP/M
+  goes on. Starting the Mac with the mouse button held down also ejects
+  the floppies.
+- Command-Shift-1 and Command-Shift-2 eject the disk in A: or B: whenever
+  a program reads the keyboard, as on the Mac. CP/M is not told: after
+  putting in another disk, press ^C at the prompt so that it reads the new
+  one. `EJECT` does that by itself.
 - `PIP`, `STAT`, `ED`, `DDT`, `DUMP`, `COPY`, `INIT`, `SD`, `RELOC`, `MORE`
   and `FIND` are DRI's utilities, from the CP/M-68K 1.3 distribution.
 - `ME` is MicroEMACS, Dave Conroy's Emacs-like editor (keys in `ME.TXT`).
@@ -260,7 +298,12 @@ its headless frontend:
 ```
 tests/run.py --izmac PATH/TO/headless
 tests/selfhost.py --izmac PATH/TO/headless
+tests/maker.py --izmac PATH/TO/headless
 ```
+
+`tests/maker.py` checks CP/M Disk Maker: it writes a blank floppy in izmac
+and compares it with `cpm68k.dsk`. It needs the `-insert` option of izmac's
+headless frontend.
 
 They also need a Macintosh Plus ROM, which is Apple's and not part of this
 project. The first run downloads it and keeps it in
@@ -276,6 +319,7 @@ project. The first run downloads it and keeps it in
   default font.
 - `src/setup`: `SETUP`.
 - `src/te`: our adaptation of TE to this console and to Alcyon C.
+- `src/maker`: CP/M Disk Maker, the Mac application of the hard disk (AS68).
 - `tools`: Python scripts that make the boot tracks, the fonts and the
   keyboard layouts, and prepare the third-party sources.
 - `tests`: the test suite and the self-hosting build.
@@ -285,8 +329,8 @@ project. The first run downloads it and keeps it in
 
 ## Licenses
 
-- This project's own code (the BIOS, boot blocks, `SETUP`, tools and
-  tests) is under the MIT license: see `LICENSE`.
+- This project's own code (the BIOS, boot blocks, `SETUP`, CP/M Disk
+  Maker, tools and tests) is under the MIT license: see `LICENSE`.
 - CP/M-68K 1.3 (`third_party/dist`) is Digital Research's, used under the
   license DRDOS, Inc. granted in July 2022: see
   `third_party/dist/LICENSE.md`.
@@ -299,7 +343,8 @@ project. The first run downloads it and keeps it in
 - The X11 misc-fixed font is in the public domain.
 
 No Apple code or data is part of this project: the Mac ROM, Monaco and the
-System file come from what you own.
+System file come from what you own, and the System 6.0.8 of the hard disk
+image is downloaded when it is built.
 
 ## References
 

@@ -6,7 +6,7 @@
 /*      the boot tracks of drive A, keep them until the next boot, or   */
 /*      go back to what there was.                                      */
 /*                                                                      */
-/*      BIOS function 23 (ours) gives the address of where CP/M starts  */
+/*      BIOS function 50 (ours) gives the address of where CP/M starts  */
 /*      (a long), followed by the settings block as it is kept in the   */
 /*      data of CP/M: cfg (CFGSZ bytes) then the keyboard layout table  */
 /*      (KSIZE).  The layouts on offer are in layouts.s, made by        */
@@ -151,7 +151,7 @@ layouts()
                 i = number(c);
                 if (i >= 1 && i <= kbnum) break;
         }
-        bios(23L, 0L, 0L);      /* forget a pending dead key */
+        bios(50L, 0L, 0L);      /* forget a pending dead key */
         copy(kb, &kblist[(i - 1) * KSIZE], KSIZE);
 }
 
@@ -187,7 +187,7 @@ main()
         REG WORD c;
         LONG info;
 
-        info = bios(23L, 0L, 0L);
+        info = bios(50L, 0L, 0L);
         if (info == 0L) {
                 pstr("SETUP: this is not the Macintosh Plus BIOS\r\n");
                 return;
@@ -219,7 +219,7 @@ main()
                 case 'Q':
                 case 3:                 /* ^C */
                 case 27:                /* ESC */
-                        bios(23L, 0L, 0L);
+                        bios(50L, 0L, 0L);
                         copy(set, old, SETSZ);
                         putch(26);      /* back to the old colours */
                         pstr("Settings unchanged\r\n");

@@ -153,10 +153,10 @@ WORD k, m;
         return BI(3, 0, 0) & 0xffL;
 }
 
-/* the settings block in the BIOS, through BIOS 23 */
+/* the settings block in the BIOS, through BIOS 50 */
 BYTE *settings()
 {
-        return (BYTE *)(BI(23, 0, 0) + 4);
+        return (BYTE *)(BI(50, 0, 0) + 4);
 }
 
 /* the layout table of the layout named n in layouts.s */
@@ -193,6 +193,12 @@ tconin()
         v("bios03 US command-c is ^C", key(0x08, CMD), 3L);
         v("bios03 US option-c is ^C", key(0x08, OPTION), 3L);
         v("bios03 US command-[ is ESC", key(0x21, CMD), 27L);
+        /* command-shift-2 ejects B:, which is empty: harmless */
+        post(0x13, CMD | SHIFT);
+        v("bios02 command-shift-2 ejects and is no key", BI(2, 0, 0) & 0xff, 0L);
+        post(0x13, CMD | SHIFT);
+        v("bios03 command-shift-2 gives no character", key(0x00, 0), (LONG)'a');
+        v("bios52 A: keeps its disk", BI(52, 0, 0), 1L);
         v("bios03 US command-space is NUL", key(0x31, CMD), 0L);
         v("bios03 US return", key(0x24, 0), 13L);
         v("bios03 US backspace", key(0x33, 0), 8L);
@@ -208,7 +214,7 @@ tconin()
         t("layouts.s has ES", es != (BYTE *)0);
         if (es == (BYTE *)0) return;
         copy(savedkb, kb, KSIZE);
-        BI(23, 0, 0);
+        BI(50, 0, 0);
         copy(kb, es, KSIZE);
         v("bios03 ES n tilde", key(0x29, 0), 0xf1L);
         v("bios03 ES shift N tilde", key(0x29, SHIFT), 0xd1L);
@@ -231,7 +237,7 @@ tconin()
         v("bios03 ES dead acute + x: the accent", key(0x07, 0), 0xb4L);
         v("bios02 ES then a key is waiting", BI(2, 0, 0) & 0xff, 0xffL);
         v("bios03 ES then the x", BI(3, 0, 0) & 0xff, (LONG)'x');
-        BI(23, 0, 0);
+        BI(50, 0, 0);
         copy(kb, savedkb, KSIZE);
         v("bios03 back to US", key(0x00, 0), (LONG)'a');
 }
@@ -458,7 +464,7 @@ tbios()
         REG LONG *mrt;
         BYTE *cfg;
 
-        outs("-- BIOS 5-23\r\n");
+        outs("-- BIOS 5-22, 50-52\r\n");
         v("bios15 listst: the printer port is ready", BI(15, 0, 0), 0xffL);
         BI(5, 'L', 0);
         t("bios05 list returns", 1);
@@ -530,9 +536,17 @@ tbios()
         BI(22, 25, zhand);
         v("bios22 the interrupt vectors are kept", *(LONG *)0x64L, r);
 
-        cfg = (BYTE *)BI(23, 0, 0);
-        t("bios23 settings: where CP/M starts", *(LONG *)cfg > (LONG)basepg);
-        v("bios23 settings: version", (LONG)*(WORD *)(cfg + 4), 1L);
+        cfg = (BYTE *)BI(50, 0, 0);
+        t("bios50 settings: where CP/M starts", *(LONG *)cfg > (LONG)basepg);
+        v("bios50 settings: version", (LONG)*(WORD *)(cfg + 4), 1L);
+        v("bios52 there is a disk in A:", BI(52, 0, 0), 1L);
+        v("bios52 there is none in B:", BI(52, 1, 0), 0L);
+        v("bios52 nor in C:, which does not exist", BI(52, 2, 0), 0L);
+        t("bios51 eject C:, which does not exist, fails", BI(51, 2, 0) != 0L);
+        BI(51, 1, 0);
+        t("bios51 eject B:, which is empty, returns", 1);
+        v("bios52 and A: still has its disk", BI(52, 0, 0), 1L);
+        v("bios23 is not ours any more and returns 0", BI(23, 0, 0), 0L);
         v("bios17 does not exist and returns 0", BI(17, 0, 0), 0L);
 }
 

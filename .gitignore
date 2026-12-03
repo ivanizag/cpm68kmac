@@ -2,6 +2,7 @@
 # of it, and all of it can be made again
 /build/
 /cpm68k.dsk
+/cpm68k.hda
 *.tmp
 *.new
 
@@ -24,3 +25,6 @@ __pycache__/
 
 # Claude Code's local settings
 .claude/settings.local.json
+
+# What the izmac emulator leaves where it runs
+izmac_*

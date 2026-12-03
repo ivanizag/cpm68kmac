@@ -1,6 +1,6 @@
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      g++ make python3 cpmtools ca-certificates \
+      g++ make python3 cpmtools hfsutils ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 # m68: runs CP/M-68K .68K binaries (DRI AS68/LO68/C) directly on Linux
 COPY third_party/m68 /opt/m68
