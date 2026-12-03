@@ -22,7 +22,7 @@
 
 /* asm glue in biosa.s */
 extern WORD macread(), macwrit(), macctl(), macstat();
-extern WORD osevent(), osavail(), flushev(), initevs();
+extern WORD osevent(), osavail(), flushev(), initevs(), sysbeep();
 extern WORD sccin(), sccist(), sccost(), scsiio();
 
 /* the serial ports, as sccinit() and friends in biosa.s take them */
@@ -300,7 +300,7 @@ REG WORD c;
                 return;
         }
         switch (c) {
-        case 7:  break;                         /* BEL */
+        case 7:  sysbeep(); break;              /* BEL */
         case 8:  if (ccol > 0) ccol--; break;   /* BS */
         case 9:  ccol = (ccol + 8) & ~7;        /* TAB */
                  if (ccol >= COLS) ccol = COLS - 1;

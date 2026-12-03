@@ -17,7 +17,8 @@ directory, split into user areas 0 to 15 (`USER n`).
 
 **Console.** 80 columns by 24 lines on the 512x342 screen, with the
 ISO 8859-1 character set. It understands BS, TAB, CR, LF, FF and ^Z
-(clear the screen), and these VT52 escapes:
+(clear the screen), BEL (^G), which beeps with the ROM's `SysBeep` at the
+volume of the Control Panel, and these VT52 escapes:
 
 - ESC A, B, C, D: cursor up, down, right, left.
 - ESC H: cursor home.
