@@ -408,7 +408,11 @@ DISKS = {
 # --- making them -----------------------------------------------------
 
 def container(cwd, argv):
-    """Runs a command in the build container, in a directory under ROOT"""
+    """Runs a command in the build container, in a directory under ROOT,
+    or right here when this already runs in it (tools/mksoft.py does)"""
+    if shutil.which('cpmcp') and shutil.which('m68'):
+        subprocess.run(argv, check=True, cwd=cwd)
+        return
     uid = '%d:%d' % (os.getuid(), os.getgid())
     subprocess.run(['docker', 'run', '--rm', '-u', uid, '-v', ROOT + ':/work',
                     '-w', '/work/' + os.path.relpath(cwd, ROOT),
@@ -453,4 +457,5 @@ def main():
         make_disk(n, DISKS[n]())
 
 
-main()
+if __name__ == '__main__':
+    main()

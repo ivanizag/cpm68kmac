@@ -4,6 +4,7 @@
 /cpm68k.dsk
 /cpm68kdiskmaker.hda
 /cpm68k.hda
+/cpm68ksoft.hda
 *.tmp
 *.new
 

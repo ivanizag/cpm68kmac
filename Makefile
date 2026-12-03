@@ -107,6 +107,17 @@ $(B)/EJECT.O: src/eject/eject.c $(B)/.tools
 	$(M68) AS68.68K -l -u EJECT.S
 	test -s $@
 
+# RUN80.68K, the CP/M-80 launcher of the software disk
+$(B)/RUN80.O: src/run80/run80.s $(B)/.tools
+	cp $< $(B)/RUN80.S
+	$(M68) AS68.68K -l -u RUN80.S
+	test -s $@
+
+$(B)/RUN80.68K: $(B)/RUN80.O
+	rm -f $@
+	$(M68) LO68.68K -r -o RUN80.68K RUN80.O
+	test -s $@
+
 $(B)/EJECT.68K: $(B)/SETUPS.O $(B)/EJECT.O
 	rm -f $@
 	$(M68) LO68.68K -r -o EJECT.68K SETUPS.O EJECT.O CLIB
@@ -259,6 +270,17 @@ $(MK)/TEST.HDA: tools/mkhd.py $(MK)/MAKER.BIN
 
 hddiskmaker: $(HD)
 
+# A SCSI disk full of software, downloaded, in six CP/M partitions (make
+# softhd): see tools/mksoft.py.
+SOFTHD = cpm68ksoft.hda
+
+$(SOFTHD): tools/mksoft.py tools/getsoft.py tools/cpmhd.py $(DISK) $(B)/RUN80.68K \
+           $(B)/EHBASIC.68K
+	python3 tools/mksoft.py $@.tmp
+	mv $@.tmp $@
+
+softhd: $(SOFTHD)
+
 cpmhd: $(CPMHD)
 
 # The test suite: TESTS.68K on a copy of the system disk.  tests/run.py
@@ -335,9 +357,9 @@ $(SELFB): $(SELFSRC) $(SELFDATA) $(B)/BOOTTRK.BIN
 selfdisks: $(SELFA) $(SELFB)
 
 clean:
-	rm -rf build/sys $(ME) $(TE) $(MK) $(DISK) $(HD) $(CPMHD) $(TESTDISK) $(TESTHD) $(SELFA) $(SELFB)
+	rm -rf build/sys $(ME) $(TE) $(MK) $(DISK) $(HD) $(CPMHD) $(SOFTHD) $(TESTDISK) $(TESTHD) $(SELFA) $(SELFB)
 
-.PHONY: all clean hddiskmaker cpmhd testdisk selfdisks FORCE
+.PHONY: all clean hddiskmaker cpmhd softhd testdisk selfdisks FORCE
 # a target whose recipe fails is removed, so that a half-made file (LO68
 # writes its output even when symbols are missing) is not taken as done
 .DELETE_ON_ERROR:

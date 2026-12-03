@@ -129,35 +129,78 @@ def add(disk, mb):
         f.truncate((total + n) * BLOCK)
 
 
+def floppyfiles(floppy):
+    """the files of user 0 of a CP/M floppy image: [(name, data)]"""
+    here = os.path.dirname(os.path.abspath(__file__))
+    work = tempfile.mkdtemp(prefix='cpmhd')
+    try:
+        subprocess.run(['cpmcp', '-f', 'mac800', os.path.abspath(floppy), '0:*', work + '/'],
+                       check=True, cwd=here)
+        return [(x.upper(), open(os.path.join(work, x), 'rb').read())
+                for x in sorted(os.listdir(work))]
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
 def fill(disk, n, floppy, files):
+    items = [(0, os.path.basename(p).upper(), open(p, 'rb').read()) for p in files]
+    if floppy:
+        items += [(0, name, data) for name, data in floppyfiles(floppy)]
+    copyin(disk, n, items)
+
+
+def image(disk, n, work):
+    """the CP/M partition n of disk as an image cpmtools reads, in work,
+    with its diskdefs: the image's path, and where it is on the disk"""
     parts = partitions(disk)
     if n >= len(parts):
         raise SystemExit('%s: there is no CP/M partition %d' % (disk, n))
     start, nblk = parts[n]
     bls, used = geometry(nblk)
+    # cpmtools 2.23 crashes on a format with no system tracks: it is
+    # given one, made up, in front of the partition
+    open(os.path.join(work, 'diskdefs'), 'w').write(
+        'diskdef cpmhd\n  seclen 128\n  tracks %d\n  sectrk 64\n'
+        '  blocksize %d\n  maxdir %d\n  skew 0\n  boottrk 1\n  os 2.2\nend\n'
+        % (used // 16 + 1, bls, DIRENTRIES))
+    part = os.path.join(work, 'part.img')
+    with open(disk, 'rb') as f:
+        f.seek(start * BLOCK)
+        open(part, 'wb').write(bytes(TRACK) + f.read(used * BLOCK))
+    return part, start
+
+
+def copyout(disk, n, user, name):
+    """a file of user area user of the CP/M partition n of disk, or None"""
     work = tempfile.mkdtemp(prefix='cpmhd')
     try:
-        here = os.path.dirname(os.path.abspath(__file__))
-        # cpmtools 2.23 crashes on a format with no system tracks: it is
-        # given one, made up, in front of the partition
-        open(os.path.join(work, 'diskdefs'), 'w').write(
-            'diskdef cpmhd\n  seclen 128\n  tracks %d\n  sectrk 64\n'
-            '  blocksize %d\n  maxdir %d\n  skew 0\n  boottrk 1\n  os 2.2\nend\n'
-            % (used // 16 + 1, bls, DIRENTRIES))
-        part = os.path.join(work, 'part.img')
-        with open(disk, 'rb') as f:
-            f.seek(start * BLOCK)
-            open(part, 'wb').write(bytes(TRACK) + f.read(used * BLOCK))
-        names = [os.path.abspath(p) for p in files]
-        if floppy:
-            got = os.path.join(work, 'floppy')
-            os.makedirs(got)
-            subprocess.run(['cpmcp', '-f', 'mac800', os.path.abspath(floppy), '0:*', got + '/'],
-                           check=True, cwd=here)
-            names += sorted(os.path.join(got, x) for x in os.listdir(got))
-        for p in names:
-            subprocess.run(['cpmcp', '-f', 'cpmhd', part, p,
-                            '0:' + os.path.basename(p).upper()], check=True, cwd=work)
+        part, _ = image(disk, n, work)
+        out = os.path.join(work, 'out')
+        r = subprocess.run(['cpmcp', '-f', 'cpmhd', part, '%d:%s' % (user, name.lower()),
+                            out], cwd=work, capture_output=True)
+        return open(out, 'rb').read() if r.returncode == 0 and os.path.exists(out) else None
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+def copyin(disk, n, items):
+    """copy files into the CP/M partition n of disk: items are (user,
+    NAME.EXT, data)"""
+    work = tempfile.mkdtemp(prefix='cpmhd')
+    try:
+        part, start = image(disk, n, work)
+        byuser = {}
+        for user, name, data in items:
+            d = os.path.join(work, 'u%d' % user)
+            os.makedirs(d, exist_ok=True)
+            path = os.path.join(d, name.lower())
+            if os.path.exists(path):
+                raise SystemExit('%s: %d:%s twice' % (disk, user, name))
+            open(path, 'wb').write(data)
+            byuser.setdefault(user, []).append(path)
+        for user in sorted(byuser):
+            subprocess.run(['cpmcp', '-f', 'cpmhd', part] + sorted(byuser[user]) +
+                           ['%d:' % user], check=True, cwd=work)
         with open(disk, 'r+b') as f:
             f.seek(start * BLOCK)
             f.write(open(part, 'rb').read()[TRACK:])
@@ -188,4 +231,5 @@ def main():
         fill(a.disk, a.n, a.floppy, a.files)
 
 
-main()
+if __name__ == '__main__':
+    main()

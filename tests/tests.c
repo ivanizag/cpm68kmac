@@ -336,6 +336,18 @@ struct want {
         14, 2, 0, "bios04 ESC K clears to the end of the line",
         15, 0, 2, "bios04 ESC J keeps what is before",
         16, 5, 0, "bios04 ESC J clears the lines below",
+        17, 0, 2, "bios04 H19 ESC p draws reversed",
+        17, 1, 0, "bios04 H19 ESC q draws normal again",
+        18, 0, 0, "bios04 H19 ESC l clears the line before",
+        18, 2, 0, "bios04 H19 ESC l and after",
+        19, 0, 0, "bios04 H19 ESC o clears to the cursor",
+        19, 2, 0, "bios04 H19 ESC o the cursor too",
+        19, 3, 2, "bios04 H19 ESC o keeps what is after",
+        20, 0, 0, "bios04 H19 ESC L leaves a blank line",
+        21, 0, 2, "bios04 H19 ESC L moves the line down",
+        22, 5, 2, "bios04 H19 ESC L and the ones below",
+        8, 70, 2, "bios04 H19 ESC j ESC k back to the cursor",
+        2, 40, 2, "bios04 H19 ESC x takes one more character",
 };
 #define NCELL   (sizeof(want) / sizeof(want[0]))
 WORD    got[NCELL];
@@ -344,7 +356,7 @@ tscreen()
 {
         REG WORD y, ok, i;
         REG BYTE *p, *cfg;
-        WORD sc1, sc2, sc3;
+        WORD sc1, sc2, sc3, dl1, dl2, ri1, ri2;
 
         outs("-- BIOS 4 CONOUT, read back from screen memory\r\n");
         quiet = 1;
@@ -400,12 +412,30 @@ tscreen()
         at(15, 0); co(DEL);
         at(16, 5); co(DEL);
         at(15, 3); co(27); co('J');
+        at(17, 0); co(27); co('p'); co(' '); co(27); co('q'); co(' ');
+        at(18, 0); co(DEL); co(DEL); co(DEL);
+        at(18, 1); co(27); co('l');
+        at(19, 0); co(DEL); co(DEL); co(DEL); co(DEL);
+        at(19, 2); co(27); co('o');
+        at(20, 0); co(DEL);
+        at(21, 5); co(DEL);
+        at(20, 3); co(27); co('L');
+        at(8, 70); co(27); co('j'); at(0, 60); co(27); co('k'); co(DEL);
+        at(2, 39); co(27); co('x'); co('1'); co(' '); co(DEL);
         for (i = 0; i < NCELL; i++) got[i] = cell(want[i].r, want[i].c);
         at(23, 0); co(DEL); co(10);
         sc1 = cell(22, 0);
         sc2 = cell(23, 0);
         co(27); co('E');
         sc3 = cell(3, 79);
+        at(5, 0); co(DEL);
+        at(6, 1); co(DEL);
+        at(5, 4); co(27); co('M');      /* H19 delete line */
+        dl1 = cell(5, 0);
+        dl2 = cell(5, 1);
+        at(0, 9); co(27); co('I');      /* reverse LF on the top line */
+        ri1 = cell(6, 1);
+        ri2 = cell(0, 1);
         co(26);
         quiet = 0;
         for (i = 0; i < NCELL; i++)
@@ -413,6 +443,10 @@ tscreen()
         v("bios04 LF on the last line scrolls", (LONG)sc1, 2L);
         v("bios04 and clears the last line", (LONG)sc2, 0L);
         v("bios04 ESC E clears the screen", (LONG)sc3, 0L);
+        v("bios04 H19 ESC M deletes the line", (LONG)dl1, 0L);
+        v("bios04 H19 ESC M moves the ones below up", (LONG)dl2, 2L);
+        v("bios04 ESC I on the top line scrolls down", (LONG)ri1, 2L);
+        v("bios04 ESC I and clears the top line", (LONG)ri2, 0L);
 
         /* black background, through the settings in the BIOS */
         cfg = settings();
