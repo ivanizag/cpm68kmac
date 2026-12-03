@@ -56,6 +56,7 @@ entry:	move.l	d2,-(a7)
 	.globl	_osavail
 	.globl	_flushev
 	.globl	_initevs
+	.globl	_sysbeep
 *
 _macread: move.l 4(a7),a0
 	movem.l	d1-d7/a1-a6,-(a7)
@@ -93,6 +94,12 @@ _initevs: move.l 4(a7),d0	* number of event queue elements
 	movem.l	d1-d7/a1-a6,-(a7)
 	.dc.w	$a06d		* _InitEvents: the ROM does it only after
 	bra	trapret		* the boot blocks return, and ours never do
+*
+_sysbeep: movem.l d1-d7/a1-a6,-(a7)	* sysbeep(): BEL
+	move.w	#10,-(a7)	* duration, in ticks
+	.dc.w	$a9c8		* _SysBeep, a Toolbox trap: Pascal call
+	clr.l	d0
+	bra	trapret
 *
 _flushev: move.l 4(a7),d0	* stop mask << 16 | event mask
 	movem.l	d1-d7/a1-a6,-(a7)
