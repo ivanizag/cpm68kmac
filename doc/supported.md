@@ -1,0 +1,95 @@
+# What is supported
+
+**Machine.** A Macintosh Plus with 1MB of memory or more, its 800K
+floppy drives, and SCSI disks. CP/M sits at `$E8000`, just under 1MB; the TPA runs from the
+top of the Mac system heap up to CP/M, about 900K.
+
+**Disks.** Drives A: and B: are the internal and external 800K floppy
+drives: 1600 blocks of 512 bytes, seen as 100 tracks of 64 128-byte
+sectors. Tracks 0-7 hold the Mac boot blocks and CP/M, which leaves 732K
+for files and 128 directory entries. `tools/diskdefs` describes the format
+to cpmtools (`-f mac800`), so you can copy files to and from images with
+`cpmcp` and `cpmls`. 400K disks are not supported.
+
+Drives C: to H: are the `CPM68K` partitions on SCSI disks, up to 64M each
+(see [The disk format](how-it-works.md#the-disk-format)). CP/M has no folders: each drive has one
+directory, split into user areas 0 to 15 (`USER n`).
+
+**Console.** 80 columns by 24 lines on the 512x342 screen, with the
+ISO 8859-1 character set. It understands BS, TAB, CR, LF, FF and ^Z
+(clear the screen), and these VT52 escapes:
+
+- ESC A, B, C, D: cursor up, down, right, left.
+- ESC H: cursor home.
+- ESC I: cursor up, scrolling down on the top line.
+- ESC E: clear the screen.
+- ESC J: clear to the end of the screen.
+- ESC K: clear to the end of the line.
+- ESC Y row col: move the cursor (row and column plus 32).
+
+It also understands those the Heath H19 adds to them, so programs installed
+for the H19 (or Zenith Z19) work:
+
+- ESC L, M: insert and delete a line.
+- ESC l: clear the line. ESC o: clear the line up to the cursor. ESC b:
+  clear the screen up to the cursor.
+- ESC p, q: reverse video on and off.
+- ESC j, k: save the cursor position, and go back to it.
+- ESC x, y and a character: modes, ignored.
+
+**Keyboard.** The Plus keyboard with its keypad and arrows, in five layouts:
+US, British, German, French and Spanish. The international layouts have
+dead keys for accents, and Option gives characters the keycaps lack. Command
+works as Control. The Mac has no Esc key: use the
+keypad's Clear key or Ctrl+[. The arrows send ^^ (up), ^_ (down), ^] (right)
+and BS (left, the same as Backspace).
+
+The Spanish layout is copied from the keycaps of a real Spanish Mac Plus
+keyboard, which has the same shape as the US one. Shift on the number row
+gives `¡ ¿ # $ % / & * ( )`. The keys right of `0` are `- _` and `= +`, and
+right of `P` are `´ º` (´ is a dead key) and `[ {`. `Ñ` and `] }` follow
+`L`, the top left key is `Ç`, the bottom row ends `, ?`, `. !`, `; :`, and
+`' "` sits beside the space bar. With Option: `\` on 6, `|` on 7, `@` on G,
+`~` on Ñ, `<` and `>` on `,` and `.`, `ª` and a dead `¨` on the `´` key, and
+dead `` ` `` and `^` on the `[` key. An accent followed by a space, or typed
+twice, gives the accent alone.
+
+The British, German and French layouts are unverified. They follow Apple's
+ISO layouts from memory, and an ISO keyboard has a key more than the Plus,
+beside the left Shift. If the Plus keyboards of those countries were laid
+out again on the US shape, as the Spanish one was, these layouts are wrong.
+
+**Serial ports.** Both run at 9600 baud, 8 data bits, no parity and 1 stop
+bit. LIST goes to the printer port, with handshake; PUNCH and READER use the
+modem port. In PIP the punch is `AXO:` and the reader `AXI:`.
+
+**BIOS.** All CP/M-68K 1.3 BIOS functions, plus functions 50 to 54 of our
+own: the settings for `SETUP`, eject, whether a drive has a disk, and the
+boot area of a SCSI disk. The
+test suite calls every BIOS and BDOS function and checks the results, on
+the floppy and on SCSI drives.
+
+**On the boot disk:**
+
+- `SETUP` chooses the keyboard layout and the background, and saves them on
+  the disk.
+- `EJECT` ejects the disk in the current drive, or `EJECT B:` the one in
+  B:. When it is the current drive, it waits for another disk before CP/M
+  goes on. Starting the Mac with the mouse button held down also ejects
+  the floppies.
+- Command-Shift-1 and Command-Shift-2 eject the disk in A: or B: whenever
+  a program reads the keyboard, as on the Mac. CP/M is not told: after
+  putting in another disk, press ^C at the prompt so that it reads the new
+  one. `EJECT` does that by itself.
+- `PIP`, `STAT`, `ED`, `DDT`, `DUMP`, `COPY`, `INIT`, `SD`, `RELOC`, `MORE`
+  and `FIND` are DRI's utilities, from the CP/M-68K 1.3 distribution.
+- `ME` is MicroEMACS, Dave Conroy's Emacs-like editor (keys in `ME.TXT`).
+- `TE` is Miguel García's small full-screen editor, with WordStar keys.
+- `EHBASIC` is Lee Davison's Enhanced BASIC, only with `BASIC=1`; Ctrl+Z
+  quits.
+
+`third_party/microemacs/README.md` and `third_party/te/PROVENANCE.md` list the
+editors' keys.
+
+**Self-hosting.** CP/M on the Mac can rebuild itself with DRI's tools, and
+the result matches the host build byte for byte (`tests/selfhost.py`).
