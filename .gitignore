@@ -1,0 +1,26 @@
+# Everything the build and the test runs make: ./dmake clean removes part
+# of it, and all of it can be made again
+/build/
+/cpm68k.dsk
+*.tmp
+*.new
+
+# Apple's files are not part of this project: the Mac Plus ROM (the tests
+# keep theirs in ~/.cache/cpm68mac) and anything taken from a System disk
+*.rom
+*.ROM
+/tools/rom/
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Editors and operating systems
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+
+# Claude Code's local settings
+.claude/settings.local.json

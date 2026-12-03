@@ -1,0 +1,104 @@
+# Test suite
+
+`TESTS.68K` calls every BIOS and BDOS function of CP/M-68K on the Macintosh
+Plus and checks what it gets back. `tests/run.py` runs it in the izmac
+emulator and reports.
+
+```
+tests/run.py --izmac PATH/TO/headless
+```
+
+Or set `IZMAC_HEADLESS` instead of the option. The script
+builds `build/tests.dsk` with `./dmake testdisk` (skip with `--no-build`),
+boots it, types `tests`, and exits with status 0 only if every check passed.
+The run leaves its files in `build/testrun`: `serial.txt` (every line the
+program reported), `screen.png` (the screen at the end), `izmac.log` and the
+disk as the run left it.
+
+## What you need
+
+- Docker, for `./dmake`, as for any build.
+- Python 3.
+- izmac's headless frontend, built from the izmac source with
+  `go build -o headless ./frontend/headless`. It needs the izmac options
+  `-type`, `-modemin` and `-stopon`.
+- A Macintosh Plus ROM. It is Apple's and is not part of this project, so
+  `tests/macrom.py` downloads it the first time, from the Macintosh ROM
+  archive at the Internet Archive (the file izmac fetches itself when it has
+  no ROM), checks its SHA-256 and keeps it in
+  `~/.cache/cpm68mac/macplus.rom` (under `$XDG_CACHE_HOME` if set). Later runs
+  use that copy. To use another file, give `--rom PATH` or set `MACPLUS_ROM`.
+  The GitHub workflow keeps the same directory in the Actions cache, so it
+  downloads the ROM only when that cache is empty.
+
+## How it works
+
+- **Results go out of the modem port.** The program reports through BIOS PUNCH,
+  one `PASS` or `FAIL` line per check. izmac writes what the port sends to a
+  file (`-printer raw -printerport modem`), and `-stopon "TESTS FINISHED"` ends
+  the run as soon as the program is done.
+- **CHECK lines** carry bytes that a BIOS or BDOS punch call sent itself. The
+  runner checks that they read `[OK]`.
+- **READER input:** the runner sends `R!` into the modem port (`-modemin`) for
+  the BIOS 7 and BDOS 3 tests.
+- **Keys:** the program posts key events into the Mac event queue with the ROM's
+  `_PPostEvent`, the way the keyboard driver does. Each one has a raw key code
+  and modifiers, so the console input tests need nobody at the keyboard, and
+  they also check the US and Spanish layouts, including dead keys.
+- **Console output** is checked by reading screen memory from inside the
+  program, since the BIOS draws straight to it. The program finds the
+  font's size from a block it draws, so the checks work with either font.
+- **Three phases**, because some calls end the program:
+  1. `TESTS` runs everything that returns, then BDOS 47 chains to `TESTS P2`.
+  2. `TESTS P2` puts `TESTS P3` in the event queue and calls BIOS 1, the warm
+     boot. The CCP then reads that command.
+  3. `TESTS P3` checks BDOS 62 and ends with BDOS 0.
+
+  BIOS 0, the cold boot, is the boot itself.
+
+The disk tests write only scratch files, which they delete, and one spare
+sector of the boot tracks, which they put back.
+
+## Building CP/M under CP/M
+
+```
+tests/selfhost.py --izmac PATH/TO/headless
+```
+
+This builds the system on the emulated Mac with DRI's own tools and checks
+that the result matches the host build byte for byte.
+
+- `./dmake selfdisks` makes two disks:
+  - `build/self-a.dsk` boots and holds CP68, C068, C168, AS68, LO68, RELOC
+    and PIP. They are the distribution's `.REL` files renamed `.68K`, so the
+    CCP finds them and relocates them as it loads them.
+  - `build/self-b.dsk` holds the BIOS sources, `MAKE.SUB` (from
+    `tests/make.sub`), CPMLIB, CLIB and the assembler's symbol file.
+- The script boots with A: in the internal drive and B: in the external one.
+  It types `B:` and `SUBMIT MAKE` (SUBMIT is built into the CCP).
+- The Mac compiles `BIOS.C`, assembles the four modules, links them with
+  CPMLIB and relocates the result to `$E8000`, as the Makefile does.
+- The last line, `PIP AXO:=SELFDONE.TXT`, sends `SELFHOST DONE` to the
+  punch. That tells the script the build has finished. This PIP calls the
+  punch `AXO:`, not `PUN:`.
+- The script copies `BIOS.O`, `CPM.REL` and `CPM.SYS` off B: and compares
+  them with `build/sys`.
+
+It takes about 10 seconds. The files of the run are in `build/selfhost`.
+
+## Notes from writing it
+
+- The Mac ROM traps want supervisor state, and a CP/M program runs in user
+  state. The program enters supervisor state with BDOS 62 around each trap.
+- A handler set with BDOS 61 must end with RTR. The BDOS calls it only for
+  exceptions raised in user state.
+- The first read of a disk nobody has mounted must be block 0. Until the
+  .Sony driver has read a sector it takes a disk as single sided, so a first
+  read further in starts on the wrong track. On a Mac the Finder's mount
+  reads first; here the BIOS reads block 0 on the first SELDSK of a drive.
+  The self-hosting build found this on drive B.
+- The CCP fills the default FCB of a chained command (BDOS 47) but leaves its
+  command tail empty. The run reports this as a `NOTE` line.
+- Alcyon C: `*(WORD *)&array[k]` reads one byte. K&R C passes a WORD where
+  a LONG parameter is expected without converting it, so every value given
+  to `v()` is cast to LONG.

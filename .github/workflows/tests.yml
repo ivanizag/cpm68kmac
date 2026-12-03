@@ -1,0 +1,57 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      # The emulator the tests run in, with its headless frontend
+      - uses: actions/checkout@v4
+        with:
+          repository: ivanizag/izmac
+          path: izmac
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: izmac/go.mod
+      - name: Build izmac headless
+        run: cd izmac && go build -o "$GITHUB_WORKSPACE/headless" ./frontend/headless
+
+      # The Macintosh Plus ROM is Apple's and is not in this repository.
+      # tests/macrom.py downloads it the first time into ~/.cache/cpm68mac
+      # and checks its SHA-256.  It is saved to the cache straight away, not
+      # at the end of the job, so a run whose tests fail keeps it too
+      - name: Restore the Macintosh Plus ROM
+        id: rom
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/cpm68mac
+          key: macplus-rom-dd908e2b
+      - name: Fetch the Macintosh Plus ROM
+        run: python3 -c 'import sys; sys.path.insert(0, "tests"); import macrom; print(macrom.rom())'
+      - name: Save the Macintosh Plus ROM
+        if: steps.rom.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.cache/cpm68mac
+          key: macplus-rom-dd908e2b
+
+      - name: Run the tests
+        run: python3 tests/run.py --izmac ./headless
+
+      - name: Build CP/M under CP/M
+        run: python3 tests/selfhost.py --izmac ./headless
+
+      - name: Keep what the run left
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: testrun
+          path: |
+            build/testrun
+            build/selfhost

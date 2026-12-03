@@ -1,0 +1,24 @@
+# Our own files are text with LF line endings, whatever the platform:
+# they go through Python, AS68 and Alcyon C in Linux and in the container
+* text=auto eol=lf
+
+# third_party holds files exactly as published, some with CRLF line
+# endings: git must not touch them.  Their SHA-256 are recorded, and
+# tools/ehbasic.py and tools/microemacs.py look for text with \r\n in them
+third_party/** -text
+
+# CP/M text that has to keep its CR LF: SELFDONE.TXT is sent byte for byte
+# to the punch by PIP in the self-hosting build
+tests/selfdone.txt -text
+
+# CP/M-68K programs, objects and libraries, disk images and ROMs
+*.68K binary
+*.REL binary
+*.O binary
+*.A binary
+*.SYS binary
+*.DAT binary
+*.dsk binary
+*.rom binary
+*.png binary
+*.pdf binary

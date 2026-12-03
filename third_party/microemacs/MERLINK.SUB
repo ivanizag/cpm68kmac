@@ -1,0 +1,2 @@
+lo68 -r -u_nofloat -o me.rel s.o main.o me.lib bios.o clib
+

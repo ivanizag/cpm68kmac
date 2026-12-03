@@ -1,0 +1,2 @@
+lo68 -t500 -u_nofloat -o me.68k s.o main.o me.lib bios.o clib
+

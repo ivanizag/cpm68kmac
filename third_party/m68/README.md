@@ -1,0 +1,228 @@
+# m68
+m68 runs 68000 Linux elf, Motorola hex, and CP/M 68K binaries on Windows, macOS, and Linux.
+
+m68 loads binaries into memory then emulates the Motorola 68000 and required system calls to execute them. 
+
+C and C++ programs in the c_tests folder can be built with a 68000 cross compiler on most platforms. I've run buildgcc-8.2.0.sh on Windows 11 running on AMD64 and Ubuntu running 
+on both Arm64 and AMD64 to build the GNU gcc 8.2.0 cross compiler. See [Building GCC for 68000](http://www.aaldert.com/outrun/gcc-auto.html#:~:text=I've%20made%20the%2068000%20cross%20compiler%20build,have%20MinGW/MSYS%20installed%2C%20and%20have%20an%20internet) for details. 
+
+On Apple Silicon macOS, `buildgcc-macos.sh` builds a native 68000 cross-compiler; see the setup instructions below. On Raspberry Pi 5, the Linux Arm64 cross-compiler can be used.
+
+I also tested with gcc 13.2.0 built from [https://github.com/haarer/toolchain68k](https://github.com/haarer/toolchain68k) on Windows for AMD64 and Ubuntu for AMD64 and Arm64. It almost certainly works on other platforms as well. The Ubuntu Arm64 cross compiler works on the Raspberr PI 5 as well.
+One thing that doesn't work with 13.2.0 is the test application ttypes.c, which causes gcc to go into an infinite loop. I've used an ifdef to remove the offending lines. Lots of other compilers have no problem with ttypes.c.
+
+The build scripts m.bat and m.sh in the c_tests folder can be used to build samples on Windows, macOS, and Linux.
+mm68.bat and mm68.sh build the m68 emulator targeting the 68000 so the emulator can run itself recursively.
+mall.bat and mall.sh build all of the test apps.
+
+The test apps in the c_tests folder build with newlib and have the required BSP stubs for newlib to call into
+Linux-like system calls emulated by m68. m68start.s has the assembly code that initializes newlib
+then calls main(). newlib68.c has the small wrappers that are called by newlib then make Linux-style
+system calls into the m68 emulator via the Trap insruction. It's required to link these two object
+files with your C apps for them to link and run.
+
+m68 can also load and run CP/M 68K .68k binary files. The cpm folder has the Digital Research C compiler, assembler, and linker along with some test .c and .s apps that can be built and run.
+Those tools all run in m68 along with the binaries they produce. Same for the Pascal and BASIC compilers in the mtpascal and CB68 folders. The DDT debugger works in the emulator including
+instruction tracing and breakpoints.
+
+Trap 0 is used for linux-style syscalls, trap 2 and trap 3 are used for CP/M 68K, and Trap 15 is used to mimic the Peter J. Fondse 68k emulator
+
+I've built and tested m68 on Amd64 on Windows and Ubuntu as well as Arm64 on Raspberry PI OS, Ubuntu, and macOS. Tested on a Arm32 Raspberry PI 4. It also builds with GCC targeting 68000 (mm68.bat/mm68.sh in c_tests) and that runs in any other build of m68 recursively. I've also tested on RISC-V 64 using hardware running Debian and in the RVOS emulator.
+
+M68 can run the NTVAO 6502 + Apple 1 emulator built for 68000 targeting Linux. Same for NTVCM (Z80 + CP/M 2.2), NTVDM (8086 + DOS 3.3), ARMOS (Arm64 + Linux), x64os/x32os (AMD64/x86 + Linux), SPARCOS (Sparc v8 + Linux), and RVOS (RISC-V + Linux). All of these can be found in sister repos.
+
+All test cases can run with plain m68, m68 nested in itself, or m68 running in ARMOS or RVOS for versions built for Arm64 or RISC-V 64.
+
+usage: M68 <M68 arguments> <executable> <app arguments>
+   
+       arguments:    -e     just show information about the elf executable; don't actually run it
+                     -h:X   # of meg for the heap (brk space). 0..1024 are valid. default is 40
+                     -i     if -t is set, also enables instruction tracing with symbols.
+                     -l     when a LF (10) is output, allow Windows to add a CR (13) beforehand
+                     -m:X   # of meg for mmap space. 0..1024 are valid. default is 40. 0 for CP/M.
+                     -p     shows performance information at app exit
+                     -t     enable debug tracing to m68.log
+                     -v     used with -e shows verbose information (e.g. symbols)
+
+files:
+
+   * m68.cxx:      Loads programs and OS services (Linux-style syscall() or CP/M 68K BDOS) from apps
+   * linuxem.h:    Defines syscall IDs. Same values as for RISC-V 64 and Arm64.
+   * m68000.cxx:   Emulates a 68000
+   * m68000.hxx:   Header for the 68000
+   * djl_con.hxx:  Console / terminal related functionality
+   * djl_mmap.hxx: Support for mmap syscalls.
+   * djl_os.hxx:   Abstracts various OS, CPU, and compiler-specific concepts
+   * djltrace.hxx: Used for tracing status and instructions
+   * m.bat/mmac.sh/m.sh: Builds debug versions of m68 on Windows/macOS/Linux
+   * mr.bat/mrmac.sh/mr.sh: Builds release versions of m6 on Windows/macOS/Linux
+   * runall.bat/runall.sh: Runs test apps in c_tests to validate m68. Use argument "nested" to run the 68000 c_tests\m68.elf in the native m68.
+   * baseline_test_m68.txt: Expected results of runall.bat/runall.sh test scripts
+   * mgr.bat/mclr.bat: Builds m68 on Windows using gcc and clang. clang and gcc versions of m68 are about 14% faster than msft C++.
+   * words.txt:    Dictionary file for the AN test app
+
+Test files in the hexapps folder are Motorolla hex files generated by Peter J. Fondse's 68000 IDE + emulator. More information is here: [m68k](https://grvc.us.es/FC_grado/docs/practicas/P5/IntroSimulador.pdf)
+
+c_tests folder (test apps + newlib stubs with Linux syscall support)
+
+   * m68start.s:  _start and syscall() for C/C++ apps built with newlib
+   * newlib68.c:  stubs called by newlib() for primitives including exit, open, close, etc. Also, printf/sprintf/fprintf overrides of newlib that support floating point (%f, %lf), 8-byte integers (%lld), and size_t integers (%zd).
+   * m.bat/m.sh:  builds C++ apps on Windows and Linux
+   * mm68.bat/mm68.sh: builds the m68 emulator for the 68000 to run nested as another test case.
+   * mall.bat/mall.sh: builds all test apps on Windows/Linux
+   * ma.bat/ma.sh: builds .s 68000 assembly file apps
+   * *.c:         various test apps in C and C++. All are built as C++.
+   * tbcd.s:      validates the 3 68000 BCD instructions
+   * tshift.s, taddsubm.s, tea.s, tt68.s, ttt68u.s, tchk.s: other test cases written in assembly, generally for when C can't validate instrutcions.
+
+cpm folder:
+
+   * standard distribution of the Digital Research C compiler, assembler, and linker with support files
+   * e.c, sieve.c, tm.c, ttt.c: apps that can be built with the C compiler running in m68
+   * ttt68u.s: a 68000 assembly version of ttt with loops unrolled for performance.
+   * e68.s and sieve68.s: 68000 assembly versions of these benchmarks
+   * tchk.s: validates the chk instruction since I can't get the compilers to generate code using it
+   * m.bat/m.sh: builds C apps
+   * ma.bat/ma.sh: builds .s assembly apps that link with the C runtime
+   * maa.bat/maa.sh: builds .s assembly apps that don't require the C runtime
+   * mf.bat/mf.sh: builds C apps that use floating point
+   * mall.bat/mall.sh and runall.bat/runall.sh: builds and runs all test cases
+
+cpmcv11 and cpmcv12 folders:
+
+   * older versions of the C compiler. v11 can't build and/or run some of the tests. The C runtime has a stack corruption when using printf.
+   * these compilers generate slower code than the one in the cpm folder. None of the compilers work with floating point.
+
+mtpascal folder:
+
+   * standard distribution of the Digital Research MT Pascal compiler
+   * e.pas, sieve.pas, ttt.pas: apps that can be built with the Pascal compiler running in m68
+   * m.bat/m.sh: builds Pascal apps
+   * mall.bat/mall.sh and runall.bat/runall.sh: builds and runs all test cases
+
+cb68 folder:
+
+   * standard distribution of the Digital Research BASIC compiler
+   * DDT.68K and DDT68000.68K: debugger
+   * e.bas, sieve.bas, ttt.bas: apps that can be built with the BASIC compiler running in m68
+   * m.bat/m.sh: builds BASIC apps
+   * mall.bat/mall.sh and runall.bat/runall.sh: builds and runs all test cases
+
+com folder: (More information about COM can be found here: [https://github.com/johnsonjh/com-cpm/tree/master/COM](https://github.com/johnsonjh/com-cpm/tree/master/COM))
+
+   * COM.68K: CP/M v2.2 + 8080 emulator for CP/M 68K. I've tested it running in m68 using a variety of CP/M v2.2 tools in my cpm_compilers repo.
+   * MBASIC.COM: Microsoft BASIC interpreter
+   * TTT.BAS/E.BAS/ASCIIART.BAS/SIEVE.BAS/HELLO.BAS: various test programs for mbasic.
+   * TTTCPM.COM: cp/m 2.2 app to prove you can't win at tic-tac-toe  
+   * COM.68K running in m68 was tested with Wordstar as well.
+   * COM.68K doesn't compute the Parity Even flag for the 8080 correctly with the ADI instruction. Sources for the newer version rewritten in C appear to fix this bug.
+   * The Parity Even bug means that apps generated by the Manx C Vers. 1.06D 8080 compiler (and other versions) fail to run correctly.
+ 
+ntvcm folder:
+
+   * mntvcm.bat: Windows build script for my ntvcm repo. ntvcm gives full Z80 + CP/M 2.2 emulation running inside of m68.
+   * tested with a Z80 validation app and a variety of cp/m 2.2 apps including Wordstar. Plus 77 CP/M compilers and interpreters.
+
+ntvao folder:
+
+   * mntvao.bat: Windows build script for my ntvao repo. ntvao is an Apple 1 emulator with WozMon and WozBasic
+   * validated with assembly, C, and BASIC apps along with a 6502 instruction validation app.
+
+rvos folder:
+
+   * mrvos.bat: Windows build script for my rvos repo. rvos is a RISC-V 64 + Linux emulator.
+   * validated running the rvos test suite in that repo with rvos running in m68.
+
+svsfor and svspas folders:
+
+   * Silicon Valley Software FORTRAN and Pascal compilers
+   * *.sh and *.bat: scripts to build and run test apps
+   * e.pas, ttt.pas, sieve.pas, mm.pas, e.for, ttt.for, sieve.for, mm.for: test apps
+
+forth83 folder:
+
+   * 68000 Forth 83 version 2.1.0
+   * m.bat/m.sh: invokes the interpreter for a Forth file
+   * e.f, sieve.f, ttt.f: sample Forth apps
+   * runall.bat/runall.sh: runs all of the sample Forth apps
+   * this does not run on physical CP/M 68K machines that don't make address 0x500 available. F83.68K is non-relocatable and must load there.
+   
+   [relocatable f86](https://www.forth.org/fd/FD-V09N6.pdf) describes how to hack f83.68k to run on such hardware, but this impacts performance of the interpreter.
+    
+elfto68k folder:
+
+   * converts Linux-style 68000 ELF executables to CP/M 68K .68K executables
+   * tested most of the .c apps in c_tests except those that require more RAM than my hardware has, directories, or a real-time clock.
+   * elfto68k.cxx: converts .elf files built for 68000 with a newlib BSP targeting CP/M 68K and linked statically.
+   * m.bat/m.sh: builds elftl68k
+   * nlcpm.c implements a newlib BSP targeting CP/M 68K
+   * startcpm.s: implements assembly portions of the newlib BSP targeting CP/M 68K
+   * mt.bat/mt.sh: builds a single test app
+   * runall.bat/runall.sh: builds and runs the test apps in m68
+   * words.txt: support file for the an.c test app
+
+aztec68k folder: (requires a DOS emulator to run, such as [https://github.com/davidly/ntvdm](https://github.com/davidly/ntvdm))
+
+   * Aztec C68K 3.6b Rom 6-6-88  Copyright 1982-88 Manx Software Systems, Inc.
+   * Stock distribution that can be found in many places on the internet.
+   * I added the tests folder that contains CP/M 68K C runtime support: .begin startup, console, and file I/O.
+   * The tests folder also includes C test cases for the compiler and C runtime.
+   * This compiler is old and requires use of the K&R syntax, but floating point works, making it better than the other C compilers.
+   * It also generally generates faster and smaller binaries than the C compiler that's part of CP/M 68K. See the table below.
+   * This is a cross-compiler that runs on MS-DOS. Build scripts assume that ntvdm is in the path.
+
+aztec68k_5.2a folder: same as aztec68k but for a later version of the compiler.
+
+notes/bugs:
+
+    * Unlike the 68000, addresses aren't limited to 24 bits. Data in the high bits will be used as part of the address.
+
+compiler and assembler benchmark performance:
+
+   * source code, tools, and build scripts for all benchmarks are in this repo
+   * DR = Digital Research
+   * SVS = Silicon Valley Software
+   * g++ = GNU C++ cross compiler m68k-elf-gcc (GCC) 8.2.0. Optimization level -O2 (-O3 generates faster code but it's often much larger)
+   * ms = milliseconds
+   * DR C v1.3 has text in cp68.68k that indicates v1.2, but it ships with CP/M 68K v1.3
+   * Dr C v1.1 initializes all free RAM to 0 on app startup; other compilers don't generate such code. m68 has a minimum of 1MB of heap space it initializes.
+   * times on the 68008 are with CP/M 68K and include significant (often relocatable) binary load times. These load times dominate overall runtimes.
+   * much of the g++ e benchmark instruction count is consumed by division calculations on full 32-bit integers. Other implementations use the 68000 div instruction for 32 over 16 bit quantities.
+   * Forth is interpreted, not compiled
+   * f83.68k won't load on my CP/M 68K device. The start address is 0x500, which is reserved on that machine. There is a documented hack available, but it changes performance.
+   * the BA compiler only supports 4-byte integers, which dramatically slows 68008 performance.
+   * assembly code always wins, though on hardware it's especially true due to smaller binary sizes.
+
+<img width="2297" height="724" alt="table" src="https://github.com/user-attachments/assets/75bb3119-eebf-4a52-90ba-77c30a857d19" />
+
+
+   
+
+## macOS Apple Silicon cross-compiler
+
+The checked-in builder produces native macOS GCC 8.2.0 and binutils 2.32 tools targeting `m68k-elf`, with newlib 3.1.0 and the C++ runtime. It verifies downloaded archive checksums and applies the Darwin host/page-alignment fixes needed on Apple Silicon. The C test scripts link the project's startup and syscall adapters for m68; this is a newlib toolchain rather than Linux/glibc.
+
+Install Xcode Command Line Tools and the Homebrew prerequisites, then build from the checkout:
+
+```sh
+xcode-select --install # If developer tools are not already installed.
+brew install gcc@14 make gmp mpfr libmpc
+cd ~/github/m68
+JOBS=4 bash buildgcc-macos.sh
+bash mrmac.sh
+bash c_tests/m.sh e 2 8.2.0
+./m68 c_tests/e.elf
+```
+
+The default installation is `$HOME/outrun/8.2.0`. The Bash test scripts discover it automatically on macOS, so a PATH change is unnecessary. `BUILD_DIR` changes the build/download directory (default `gcc-temp-macos`); `PREFIX` changes the installation prefix. When using a custom prefix, set `GCCPATH` to that same prefix when building tests. `CC`/`CXX` can override the native Homebrew GCC 14 used to build the cross-compiler. Keep the build directory to resume completed stages; build logs are in its `logs` folder.
+
+Build all C/C++ and assembly tests at one optimization level, or all five levels, with:
+
+```sh
+bash c_tests/mall.sh 2 8.2.0
+for opt in 0 1 2 3 fast; do
+    bash c_tests/mall.sh "$opt" 8.2.0
+done
+```
+
+The C test outputs are `c_tests/<name>.elf`. `elfto68k` has separate builds and CP/M tests; its `runall.sh` accepts `normal` or `nested`, followed by the optimization level and GCC version. Historical output comparisons can include host-, compiler-, and timing-dependent differences.

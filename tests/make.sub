@@ -1,0 +1,13 @@
+a:cp68 bios.c bios.i
+a:c068 bios.i bios.1 bios.2 bios.3
+era bios.i
+a:c168 bios.1 bios.2 bios.s
+era bios.1
+era bios.2
+a:as68 -l -u bios.s
+a:as68 -l -u biosa.s
+a:as68 -l -u font.s
+a:as68 -l -u keys.s
+a:lo68 -r -ucpm -o cpm.rel cpmlib biosa.o bios.o font.o keys.o clib
+a:reloc -be8000 cpm.rel cpm.sys
+a:pip axo:=selfdone.txt

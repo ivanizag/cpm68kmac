@@ -1,0 +1,5 @@
+era me.lib
+ar68 rv me.lib ansi.o vt52.o basic.o buffer.o display.o file.o fileio.o line.o
+ar68 rv me.lib random.o region.o search.o spawn.o tcap.o termio.o
+ar68 rv me.lib window.o word.o
+

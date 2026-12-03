@@ -1,0 +1,283 @@
+# CP/M-68K for the Macintosh Plus -- all-DRI build.
+# Run through ./dmake, which runs this inside the cpm68mac-tools container.
+# The DRI tools (Alcyon C, AS68, LO68, RELOC) run on Linux under m68.
+
+CPMBASE = E8000          # where CP/M (CCP + BDOS + BIOS) is relocated to
+# console font; tools/mkmacfont.py makes one from Monaco 9 (see its header)
+FONT    = src/bios/font.s
+# settings at boot, which SETUP.68K changes: keyboard layout (tools/mkkeys.py
+# has them) and background, WHITE or BLACK
+LAYOUT  = US
+VIDEO   = WHITE
+# BASIC=1 puts EhBASIC on the boot disk (third_party/ehbasic: free for
+# personal use only, see its README)
+BASIC   = 0
+
+B       = build/sys
+DIST    = third_party/dist
+DRIBIN  = third_party/m68/cpm
+M68     = cd $(B) && m68
+
+TOOLS   = AS68.68K AS68SYMB.DAT CP68.68K C068.68K C168.68K LO68.68K NM68.68K
+DIST_FILES = $(DIST)/DISK8/CPMLIB $(DIST)/DISK3/CLIB $(DIST)/DISK1/RELOC.REL
+
+DISK    = cpm68k.dsk
+ME      = build/me
+TE      = build/te
+# files from the distribution put on the boot diskette.  The .REL ones go
+# on as .68K: the CCP only runs .68K files, and the loader relocates either
+DISKFILES = $(wildcard $(DIST)/DISK1/*.REL) $(DIST)/DISK1/DDT68000.68K \
+            $(DIST)/DISK3/ED.REL $(DIST)/DISK2/DUMP.REL \
+            $(DIST)/DISK4/MORE.REL $(DIST)/DISK4/FIND.REL $(ME)/ME.68K \
+            $(TE)/TE.68K
+# text files put on it as they are
+DISKTEXT = third_party/microemacs/ME.TXT
+ifeq ($(BASIC),1)
+DISKFILES += $(B)/EHBASIC.68K
+endif
+
+all: $(DISK)
+
+$(B)/.tools:
+	mkdir -p $(B)
+	cp $(addprefix $(DRIBIN)/,$(TOOLS)) $(DIST_FILES) $(B)/
+	touch $@
+
+# Alcyon C: preprocess, parse, generate code, assemble
+$(B)/BIOS.O: src/bios/bios.c $(B)/.tools
+	cp $< $(B)/BIOS.C
+	$(M68) CP68.68K BIOS.C BIOS.I
+	$(M68) C068.68K BIOS.I BIOS.1 BIOS.2 BIOS.3
+	$(M68) C168.68K BIOS.1 BIOS.2 BIOS.S
+	$(M68) AS68.68K -l -u BIOS.S
+	test -s $@
+
+$(B)/BIOSA.O: src/bios/biosa.s $(B)/.tools
+	cp $< $(B)/BIOSA.S
+	$(M68) AS68.68K -l -u BIOSA.S
+	test -s $@
+
+# FONT.S and KEYS.S are remade on every run but only change, and so only
+# cause a rebuild, when FONT or LAYOUT names something else
+$(B)/FONT.S: FORCE $(B)/.tools
+	cmp -s $(FONT) $@ || cp $(FONT) $@
+
+$(B)/FONT.O: $(B)/FONT.S
+	$(M68) AS68.68K -l -u FONT.S
+	test -s $@
+
+$(B)/KEYS.S: FORCE $(B)/.tools
+	python3 tools/mkkeys.py bios $(LAYOUT) $(VIDEO) > $@.new
+	cmp -s $@.new $@ && rm $@.new || mv $@.new $@
+
+$(B)/KEYS.O: $(B)/KEYS.S
+	$(M68) AS68.68K -l -u KEYS.S
+	test -s $@
+
+# SETUP.68K: the command that changes the settings
+$(B)/SETUP.O: src/setup/setup.c $(B)/.tools
+	cp $< $(B)/SETUP.C
+	$(M68) CP68.68K SETUP.C SETUP.I
+	$(M68) C068.68K SETUP.I SETUP.1 SETUP.2 SETUP.3
+	$(M68) C168.68K SETUP.1 SETUP.2 SETUP.S
+	$(M68) AS68.68K -l -u SETUP.S
+	test -s $@
+
+$(B)/SETUPS.O: src/setup/setups.s $(B)/.tools
+	cp $< $(B)/SETUPS.S
+	$(M68) AS68.68K -l -u SETUPS.S
+	test -s $@
+
+$(B)/LAYOUTS.O: tools/mkkeys.py $(B)/.tools
+	python3 tools/mkkeys.py setup > $(B)/LAYOUTS.S
+	$(M68) AS68.68K -l -u LAYOUTS.S
+	test -s $@
+
+$(B)/SETUP.68K: $(B)/SETUPS.O $(B)/SETUP.O $(B)/LAYOUTS.O
+	rm -f $@
+	$(M68) LO68.68K -r -o SETUP.68K SETUPS.O SETUP.O LAYOUTS.O CLIB
+	test -s $@
+
+$(B)/BOOT.O: src/boot/boot.s $(B)/.tools
+	cp $< $(B)/BOOT.S
+	$(M68) AS68.68K -p BOOT.S > BOOT.LST
+	test -s $@
+
+# Link the BIOS with DRI's CCP+BDOS library, then fix it at CPMBASE
+$(B)/CPM.SYS: $(B)/BIOSA.O $(B)/BIOS.O $(B)/FONT.O $(B)/KEYS.O
+	rm -f $(B)/CPM.REL $@
+	$(M68) LO68.68K -r -ucpm -o CPM.REL CPMLIB BIOSA.O BIOS.O FONT.O KEYS.O CLIB
+	$(M68) NM68.68K CPM.REL > CPM.NM
+	-$(M68) RELOC.REL -b$(CPMBASE) CPM.REL CPM.SYS
+	test -s $@
+	python3 tools/dri.py info $@
+
+$(B)/BOOTTRK.BIN: tools/mkdisk.py $(B)/BOOT.O $(B)/CPM.SYS
+	python3 tools/mkdisk.py $(B)/BOOT.O $(B)/CPM.SYS $@
+
+# what was chosen for the disk, remade on every run but changed only when
+# the choice is, so that changing BASIC remakes the disk
+$(B)/DISKOPTS: FORCE $(B)/.tools
+	echo "BASIC=$(BASIC)" > $@.new
+	cmp -s $@.new $@ && rm $@.new || mv $@.new $@
+
+# EhBASIC, changed by tools/ehbasic.py to run here
+$(B)/EHBASIC.S: third_party/ehbasic/ehbasic.s tools/ehbasic.py $(B)/.tools
+	python3 tools/ehbasic.py $< $@
+
+$(B)/EHBASIC.O: $(B)/EHBASIC.S
+	rm -f $@
+	$(M68) AS68.68K -u EHBASIC.S > EHBASIC.LOG
+	test -s $@
+
+$(B)/EHBASIC.68K: $(B)/EHBASIC.O
+	rm -f $@
+	$(M68) LO68.68K -r -o EHBASIC.68K EHBASIC.O
+	test -s $@
+
+# TE, Miguel Garcia's editor (third_party/te), with our adaptation in
+# src/te: tools/te.py makes it fit Alcyon C.  te_mac.c includes the rest,
+# so it is one compilation.
+TEHDRS = $(DIST)/DISK4/STDIO.H $(DIST)/DISK4/CTYPE.H $(DIST)/DISK4/PORTAB.H
+
+$(TE)/.src: tools/te.py $(wildcard third_party/te/*) \
+            $(wildcard src/te/*) $(B)/.tools
+	python3 tools/te.py third_party/te src/te $(TE)
+	cp $(addprefix $(B)/,$(METOOLS)) $(DIST)/DISK3/S.O $(TEHDRS) $(TE)/
+	touch $@
+
+$(TE)/TE_MAC.O: $(TE)/.src
+	cd $(TE) && m68 CP68.68K TE_MAC.C TE_MAC.I
+	cd $(TE) && m68 C068.68K TE_MAC.I TE_MAC.1 TE_MAC.2 TE_MAC.3 -f
+	cd $(TE) && m68 C168.68K TE_MAC.1 TE_MAC.2 TE_MAC.S
+	cd $(TE) && m68 AS68.68K -l -u TE_MAC.S
+	test -s $@
+
+$(TE)/TE.68K: $(TE)/TE_MAC.O
+	rm -f $@
+	cd $(TE) && m68 LO68.68K -r -u_nofloat -o TE.68K S.O TE_MAC.O CLIB
+	test -s $@
+
+# MicroEMACS, Dave Conroy's (third_party/microemacs), compiled with
+# Alcyon C in a directory of its own: some of its file names are the
+# BIOS's too.  tools/microemacs.py sets it for the VT52 console.
+MEMODS = MAIN BASIC BUFFER DISPLAY FILE FILEIO LINE RANDOM REGION SEARCH \
+         SPAWN TERMIO VT52 WINDOW WORD
+METOOLS = CP68.68K C068.68K C168.68K AS68.68K AS68SYMB.DAT LO68.68K CLIB
+
+$(ME)/.src: tools/microemacs.py $(wildcard third_party/microemacs/*) $(B)/.tools
+	python3 tools/microemacs.py third_party/microemacs $(ME)
+	cp $(addprefix $(B)/,$(METOOLS)) $(DIST)/DISK3/S.O $(ME)/
+	touch $@
+
+$(ME)/%.O: $(ME)/.src
+	cd $(ME) && m68 CP68.68K $*.C $*.I
+	cd $(ME) && m68 C068.68K $*.I $*.1 $*.2 $*.3 -f
+	cd $(ME) && m68 C168.68K $*.1 $*.2 $*.S
+	cd $(ME) && m68 AS68.68K -l -u $*.S
+	test -s $@
+
+$(ME)/BIOS.O: $(ME)/.src
+	cd $(ME) && m68 AS68.68K -l -u BIOS.S
+	test -s $@
+
+# A CP/M command line holds 126 characters, too few to name every module
+# to LO68: they go into a library first, a few at a time, as ARCHIV.SUB does.
+# LO68 reads a library once, in order: VT52 before TERMIO, which it calls
+$(ME)/ME.LIB: $(addprefix $(ME)/,$(addsuffix .O,$(MEMODS)))
+	rm -f $@
+	cp $(DIST)/DISK4/AR68.REL $(ME)/
+	cd $(ME) && m68 AR68.REL rv ME.LIB VT52.O BASIC.O BUFFER.O DISPLAY.O FILE.O FILEIO.O LINE.O
+	cd $(ME) && m68 AR68.REL rv ME.LIB RANDOM.O REGION.O SEARCH.O SPAWN.O TERMIO.O
+	cd $(ME) && m68 AR68.REL rv ME.LIB WINDOW.O WORD.O
+	test -s $@
+
+$(ME)/ME.68K: $(ME)/MAIN.O $(ME)/ME.LIB $(ME)/BIOS.O
+	rm -f $@
+	cd $(ME) && m68 LO68.68K -r -u_nofloat -o ME.68K S.O MAIN.O ME.LIB BIOS.O CLIB
+	test -s $@
+
+$(DISK): $(B)/BOOTTRK.BIN tools/diskdefs $(DISKFILES) $(DISKTEXT) $(B)/SETUP.68K $(B)/DISKOPTS
+	rm -f $@.tmp
+	cd tools && mkfs.cpm -f mac800 -b ../$(B)/BOOTTRK.BIN ../$@.tmp
+	for f in $(DISKFILES) $(B)/SETUP.68K; do \
+	  n=$$(basename $$f .REL); n=$${n%.68K}.68K; \
+	  (cd tools && cpmcp -f mac800 ../$@.tmp ../$$f 0:$$n) || exit 1; \
+	done
+	for f in $(DISKTEXT); do \
+	  (cd tools && cpmcp -f mac800 ../$@.tmp ../$$f 0:$$(basename $$f)) || exit 1; \
+	done
+	truncate -s 819200 $@.tmp
+	mv $@.tmp $@
+	cd tools && cpmls -f mac800 ../$@
+
+# The test suite: TESTS.68K on a copy of the system disk.  tests/run.py
+# runs it in izmac; see tests/README.md.
+TESTDISK = build/tests.dsk
+
+$(B)/TESTS.O: tests/tests.c $(B)/.tools
+	cp $< $(B)/TESTS.C
+	$(M68) CP68.68K TESTS.C TESTS.I
+	$(M68) C068.68K TESTS.I TESTS.1 TESTS.2 TESTS.3
+	$(M68) C168.68K TESTS.1 TESTS.2 TESTS.S
+	$(M68) AS68.68K -l -u TESTS.S
+	test -s $@
+
+$(B)/TESTSA.O: tests/testsa.s $(B)/.tools
+	cp $< $(B)/TESTSA.S
+	$(M68) AS68.68K -l -u TESTSA.S
+	test -s $@
+
+$(B)/TESTS.68K: $(B)/TESTSA.O $(B)/TESTS.O $(B)/LAYOUTS.O
+	rm -f $@
+	$(M68) LO68.68K -r -o TESTS.68K TESTSA.O TESTS.O LAYOUTS.O CLIB
+	test -s $@
+
+$(TESTDISK): $(DISK) $(B)/TESTS.68K
+	cp $(DISK) $@.tmp
+	cd tools && cpmcp -f mac800 ../$@.tmp ../$(B)/TESTS.68K 0:TESTS.68K
+	mv $@.tmp $@
+
+testdisk: $(TESTDISK)
+
+# Building CP/M under CP/M: A: boots and holds DRI's C compiler, assembler
+# and linker (the .REL files under .68K names, which the CCP finds and the
+# loader relocates); B: holds the BIOS sources, MAKE.SUB and the
+# libraries and the assembler's symbol file.  See
+# tests/selfhost.py.
+SELFA = build/self-a.dsk
+SELFB = build/self-b.dsk
+SELFTOOLS = $(DIST)/DISK4/CP68.REL $(DIST)/DISK5/C068.REL $(DIST)/DISK5/C168.REL \
+            $(DIST)/DISK2/AS68.REL $(DIST)/DISK3/LO68.REL $(DIST)/DISK1/RELOC.REL \
+            $(DIST)/DISK1/PIP.REL
+SELFSRC = $(B)/BIOS.C $(B)/BIOSA.S $(B)/FONT.S $(B)/KEYS.S tests/make.sub tests/selfdone.txt
+SELFDATA = $(B)/AS68SYMB.DAT $(B)/CPMLIB $(B)/CLIB
+
+$(SELFA): $(B)/BOOTTRK.BIN $(SELFTOOLS) $(B)/.tools
+	rm -f $@.tmp
+	cd tools && mkfs.cpm -f mac800 -b ../$(B)/BOOTTRK.BIN ../$@.tmp
+	for f in $(SELFTOOLS); do n=$$(basename $$f .REL); \
+	  (cd tools && cpmcp -f mac800 ../$@.tmp ../$$f 0:$$n.68K) || exit 1; \
+	done
+	truncate -s 819200 $@.tmp
+	mv $@.tmp $@
+
+# B: gets the system tracks too, as CP/M disks usually do; izmac also only
+# puts a disk without Mac boot blocks in a drive once the Finder runs
+$(SELFB): $(SELFSRC) $(SELFDATA) $(B)/BOOTTRK.BIN
+	rm -f $@.tmp
+	cd tools && mkfs.cpm -f mac800 -b ../$(B)/BOOTTRK.BIN ../$@.tmp
+	cd tools && cpmcp -f mac800 -t ../$@.tmp $(addprefix ../,$(SELFSRC)) 0:
+	cd tools && cpmcp -f mac800 ../$@.tmp $(addprefix ../,$(SELFDATA)) 0:
+	truncate -s 819200 $@.tmp
+	mv $@.tmp $@
+
+selfdisks: $(SELFA) $(SELFB)
+
+clean:
+	rm -rf build/sys $(ME) $(TE) $(DISK) $(TESTDISK) $(SELFA) $(SELFB)
+
+.PHONY: all clean testdisk selfdisks FORCE
+# a target whose recipe fails is removed, so that a half-made file (LO68
+# writes its output even when symbols are missing) is not taken as done
+.DELETE_ON_ERROR:

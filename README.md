@@ -1,0 +1,336 @@
+# CP/M-68K for the Macintosh Plus
+
+Digital Research's CP/M-68K 1.3 running on a Macintosh Plus, booting from
+an 800K floppy. 
+
+BDOS and CPP are the same as in the original distribution with a new BIOS
+that relies on the Mac ROM for the disk and keyboard, and draws the console
+directly into the screen memory.
+
+Use of AI: most of the code has been written by Opus 5.5 under Claude Code.
+
+## How does it work
+
+CP/M-68K is split in three parts: the CCP (the command line), the BDOS (the
+file system and the system calls) and the BIOS (everything that touches
+the hardware). The CCP and BDOS come compiled in DRI's `CPMLIB`, and they
+are used unchanged. This project writes the BIOS and the boot code, and
+links them with `CPMLIB` into a single `CPM.SYS`, relocated with DRI's RELOC
+to `$E8000`, just under the top of a 1MB Plus.
+
+The Mac ROM is not replaced: CP/M runs on top of it. The ROM keeps its
+interrupt handlers, its low-memory globals and its system heap, and the
+BIOS calls ROM traps for the floppy drives and the keyboard. Everything
+else (the console, the serial ports, the disk cache) is new code.
+
+### Booting
+
+1. When the Mac starts, the ROM reads the first two blocks of the floppy
+   (the boot blocks) and, if their version byte is `$44`, jumps into them
+   before mounting any volume. [src/boot/boot.s](src/boot/boot.s) is that
+   code: it asks the ROM's `.Sony` driver to read `CPM.SYS` from the boot
+   tracks to `$E8000`, clears its bss, and jumps to it. It never returns to
+   the ROM, so the Finder and the System file are never loaded.
+2. `CPMLIB`'s entry point calls `_init` in
+   [src/bios/biosa.s](src/bios/biosa.s). It installs the BIOS on `TRAP #3`,
+   hooks the ROM keyboard driver, and calls `biosinit` in
+   [src/bios/bios.c](src/bios/bios.c).
+3. `biosinit` does the work the ROM would have done after the boot blocks
+   returned: it starts the Event Manager (`_InitEvents`), sets up the
+   serial ports, clears the screen and gives CP/M its memory: the TPA,
+   from the top of the Mac system heap up to CP/M.
+4. Then the CCP starts and shows `A>`.
+
+[tools/mkdisk.py](tools/mkdisk.py) builds the boot tracks: the 1K of boot
+blocks, with the address and size of `CPM.SYS` patched in, followed by
+`CPM.SYS` itself.
+
+A warm boot (^C, or a program ending) does not read the disk again: CP/M
+stays in memory, so the BIOS only writes back the disk cache and restarts
+the CCP.
+
+### The BIOS functions
+
+The BIOS is mostly C ([src/bios/bios.c](src/bios/bios.c)), compiled with
+Alcyon C. The assembly part ([src/bios/biosa.s](src/bios/biosa.s)) holds
+the `TRAP #3` entry, the stubs that call the ROM traps, and the serial port
+driver. `cbios` at the end of `bios.c` dispatches every BIOS function:
+
+- **Console output** (CONOUT) is new code. The screen is drawn directly in
+  the Mac's frame buffer, 80x24 cells of 6x13 or 6x11 pixels (with Monaco),
+  centred on the 512x342 screen. The BIOS understands a subset of the VT52
+  escapes. The font is a table assembled into the BIOS:
+  [src/bios/font.s](src/bios/font.s), made from the X11 font by
+  [tools/mkfont.py](tools/mkfont.py), or from Monaco by
+  [tools/mkmacfont.py](tools/mkmacfont.py).
+- **Console input** (CONST, CONIN) uses the ROM. The ROM's keyboard driver
+  and the Event Manager queue the key presses, and the BIOS reads them with
+  `_GetOSEvent`. It does not use the ROM's translation to characters
+  (which lives in the System file): it takes the raw key code and the
+  modifiers from the event, and looks them up in its own layout table,
+  with dead keys for accents. [tools/mkkeys.py](tools/mkkeys.py) makes the
+  layout tables.
+- **Disks** (SELDSK, SETTRK, SETSEC, SETDMA, READ, WRITE, FLUSH) use the
+  ROM's `.Sony` driver through the `_Read` and `_Write` traps. CP/M asks for
+  128-byte sectors, so the BIOS keeps a cache of four 8K tracks, reads whole
+  tracks and writes back only the 512-byte blocks that changed. Directory
+  writes go to the disk at once; the rest go when the track leaves the
+  cache, on FLUSH, or on a warm boot.
+- **Serial ports** (LIST, PUNCH, READER, LISTST) are new code. The ROM's
+  serial drivers are in the System file, so the BIOS programs the Z8530
+  SCC itself and polls it: the printer port for LIST, the modem port for
+  PUNCH and READER.
+- **Memory and exceptions** (GMRTA, SETXVECT) are new code. SETXVECT refuses
+  to change the vectors the ROM needs: the A-line trap and the interrupt
+  autovectors.
+- **Function 23** is new and not part of CP/M: it gives `SETUP` the address
+  of the settings in memory.
+
+### The disk format
+
+Disks are 800K double-sided Mac floppies, which the `.Sony` driver reads
+as 1600 blocks of 512 bytes. The BIOS presents them to CP/M as 100 tracks
+of 8K, each of 64 sectors of 128 bytes, with no sector skew: the driver
+already deals with the physical layout. The disk parameters are in
+`dpb800` in [src/bios/bios.c](src/bios/bios.c): 2K allocation blocks and
+128 directory entries.
+
+The first 8 tracks (64K) are reserved: the Mac boot blocks and `CPM.SYS`.
+The rest is a normal CP/M file system. [tools/diskdefs](tools/diskdefs)
+describes the same format to cpmtools, which the build uses to make the
+disk image and copy the programs onto it.
+
+### Settings
+
+The keyboard layout and the background colour are kept inside `CPM.SYS`,
+in a block of data generated by [tools/mkkeys.py](tools/mkkeys.py). `SETUP`
+([src/setup/setup.c](src/setup/setup.c)) changes them in memory, so they
+take effect at once, and to save them it writes that block back into the
+copy of `CPM.SYS` on the boot tracks of drive A, through the BIOS.
+
+### The build
+
+Everything is built with DRI's own tools, the same ones that built CP/M-68K
+in the 1980s. They are CP/M-68K programs, so the [Makefile](Makefile) runs
+them on Linux under the m68 emulator, in a Docker container
+([docker/Dockerfile](docker/Dockerfile)). Alcyon C compiles the C files,
+AS68 assembles, LO68 links with `CPMLIB` and the C library, and RELOC fixes
+`CPM.SYS` at its address.
+
+The programs added to the disk are built the same way:
+
+- MicroEMACS from its CP/M-68K sources, set for the VT52 console by
+  [tools/microemacs.py](tools/microemacs.py).
+- TE, written for a Z80 compiler, adapted to Alcyon C by
+  [tools/te.py](tools/te.py) and to this console by
+  [src/te/te_mac.c](src/te/te_mac.c).
+- EhBASIC, patched by [tools/ehbasic.py](tools/ehbasic.py) to load
+  anywhere in memory and to read the keyboard without echo.
+
+The same tools run on the Mac itself: the self-hosting test builds
+`CPM.SYS` under CP/M and checks it is identical.
+
+
+
+## Building
+
+You need Docker. Everything else (make, Python, cpmtools and m68) is in
+the build container, which `./dmake` builds the first time it runs and
+then runs `make` in.
+
+```
+./dmake
+```
+
+This writes `cpm68k.dsk`, a raw 800K disk image (819200 bytes). Write it
+to a floppy for a real Mac, or put it in an emulator's internal drive.
+
+Options, given on the command line, as `./dmake NAME=value`:
+
+- `LAYOUT`: the keyboard layout at boot, `US` (the default), `UK`, `DE`,
+  `FR` or `ES`.
+- `VIDEO`: the background at boot, `WHITE` (the default) or `BLACK`.
+- `FONT`: the console font, `src/bios/font.s` by default (see below).
+- `BASIC`: `1` puts EhBASIC on the disk; the default is `0`. EhBASIC is for
+  personal use only: see its license.
+
+For example:
+
+```
+./dmake LAYOUT=ES BASIC=1
+```
+
+`LAYOUT` and `VIDEO` only set what the disk starts with: `SETUP` changes
+both on the running system and can save them to the disk.
+
+Changing an option rebuilds whatever it affects, so there is no need to
+clean first. `./dmake clean` removes everything that was built.
+
+### Using the Monaco font
+
+The default console font is the public-domain X11 misc-fixed 6x13. Monaco 9
+looks more like a Mac, but it is Apple's, so it is not part of this project.
+Take it from a System disk or System file you own:
+
+```
+python3 tools/mkmacfont.py SYSTEM.DSK build/monaco.s
+./dmake FONT=build/monaco.s
+```
+
+`SYSTEM.DSK` can be a 400K or 800K disk image holding a System file, a
+System resource fork, or a MacBinary file. See `tools/mkmacfont.py`.
+
+### Other targets
+
+- `./dmake testdisk` makes `build/tests.dsk`, the system disk with the test
+  suite on it.
+- `./dmake selfdisks` makes `build/self-a.dsk` and `build/self-b.dsk`, for
+  building CP/M under CP/M.
+- `tools/getsoft.py` makes disks in `build/soft` with more software
+  downloaded from the internet: Kermit, a CP/M-80 emulator, CBASIC,
+  Pascal/MT+, SVS FORTRAN-77 and Pascal, and DRI's C compiler (see the
+  script).
+
+## What is supported
+
+**Machine.** A Macintosh Plus with 1MB of memory or more, and its 800K
+floppy drives. CP/M sits at `$E8000`, just under 1MB; the TPA runs from the
+top of the Mac system heap up to CP/M, about 900K.
+
+**Disks.** Drives A: and B: are the internal and external 800K floppy
+drives: 1600 blocks of 512 bytes, seen as 100 tracks of 64 128-byte
+sectors. Tracks 0-7 hold the Mac boot blocks and CP/M, which leaves 732K
+for files and 128 directory entries. `tools/diskdefs` describes the format
+to cpmtools (`-f mac800`), so you can copy files to and from images with
+`cpmcp` and `cpmls`. 400K disks are not supported.
+
+**Console.** 80 columns by 24 lines on the 512x342 screen, with the
+ISO 8859-1 character set. It understands BS, TAB, CR, LF, FF and ^Z
+(clear the screen), and these VT52 escapes:
+
+- ESC A, B, C, D: cursor up, down, right, left.
+- ESC H: cursor home.
+- ESC E: clear the screen.
+- ESC J: clear to the end of the screen.
+- ESC K: clear to the end of the line.
+- ESC Y row col: move the cursor (row and column plus 32).
+
+There is no reverse video.
+
+**Keyboard.** The Plus keyboard with its keypad and arrows, in five layouts:
+US, British, German, French and Spanish. The international layouts have
+dead keys for accents, and Option gives the characters engraved on the front
+of the keys. Command works as Control. The Mac has no Esc key: use the
+keypad's Clear key or Ctrl+[. The arrows send ^^ (up), ^_ (down), ^] (right)
+and BS (left, the same as Backspace).
+
+Only the Spanish layout has been checked on a real keyboard. The British,
+German and French layouts follow Apple's ISO layouts from memory.
+
+**Serial ports.** Both run at 9600 baud, 8 data bits, no parity and 1 stop
+bit. LIST goes to the printer port, with handshake; PUNCH and READER use the
+modem port. In PIP the punch is `AXO:` and the reader `AXI:`.
+
+**BIOS.** All CP/M-68K 1.3 BIOS functions, plus function 23, which `SETUP`
+uses to find the settings. The test suite calls every BIOS and BDOS function
+and checks the results.
+
+**On the boot disk:**
+
+- `SETUP` chooses the keyboard layout and the background, and saves them on
+  the disk.
+- `PIP`, `STAT`, `ED`, `DDT`, `DUMP`, `COPY`, `INIT`, `SD`, `RELOC`, `MORE`
+  and `FIND` are DRI's utilities, from the CP/M-68K 1.3 distribution.
+- `ME` is MicroEMACS, Dave Conroy's Emacs-like editor (keys in `ME.TXT`).
+- `TE` is Miguel García's small full-screen editor, with WordStar keys.
+- `EHBASIC` is Lee Davison's Enhanced BASIC, only with `BASIC=1`; Ctrl+Z
+  quits.
+
+`third_party/microemacs/README.md` and `third_party/te/PROVENANCE.md` list the
+editors' keys.
+
+**Self-hosting.** CP/M on the Mac can rebuild itself with DRI's tools, and
+the result matches the host build byte for byte (`tests/selfhost.py`).
+
+## Testing
+
+The test suite and the self-hosting build run in the izmac emulator, with
+its headless frontend:
+
+```
+tests/run.py --izmac PATH/TO/headless
+tests/selfhost.py --izmac PATH/TO/headless
+```
+
+They also need a Macintosh Plus ROM, which is Apple's and not part of this
+project. The first run downloads it and keeps it in
+`~/.cache/cpm68mac/macplus.rom`; `--rom PATH` uses another file.
+
+`tests/README.md` explains how they work.
+
+## Layout of the source
+
+- `src/boot`: the Mac boot blocks, which load CP/M with the ROM's disk
+  driver.
+- `src/bios`: the BIOS, `bios.c` (Alcyon C) and `biosa.s` (AS68), and the
+  default font.
+- `src/setup`: `SETUP`.
+- `src/te`: our adaptation of TE to this console and to Alcyon C.
+- `tools`: Python scripts that make the boot tracks, the fonts and the
+  keyboard layouts, and prepare the third-party sources.
+- `tests`: the test suite and the self-hosting build.
+- `third_party`: the DRI distribution, m68, and the programs put on the
+  disk, each with a note on where it came from and its license.
+- `docker`: the build container.
+
+## Licenses
+
+- This project's own code (the BIOS, boot blocks, `SETUP`, tools and
+  tests) is under the MIT license: see `LICENSE`.
+- CP/M-68K 1.3 (`third_party/dist`) is Digital Research's, used under the
+  license DRDOS, Inc. granted in July 2022: see
+  `third_party/dist/LICENSE.md`.
+- m68 (`third_party/m68`) is under CC0 1.0.
+- MicroEMACS (`third_party/microemacs`) is in the public domain.
+- TE (`third_party/te`, `src/te`, `tools/te.py`) is under the GPL, version 2
+  or later.
+- EhBASIC (`third_party/ehbasic`) is free for personal use only and is not
+  open source. It is only built with `BASIC=1`.
+- The X11 misc-fixed font is in the public domain.
+
+No Apple code or data is part of this project: the Mac ROM, Monaco and the
+System file come from what you own.
+
+## References
+
+**Digital Research**
+- *CP/M-68K Operating System System Guide*: the BIOS interface, the disk
+  parameter tables, the memory region table and the boot process.
+- *CP/M-68K Operating System Programmer's Guide*: the BDOS functions, the
+  program file format and its relocation, AS68, LO68 and RELOC.
+- *C Language Programming Guide for CP/M-68K*: Alcyon C and its library.
+- The CP/M-68K 1.3 distribution and its sources, from The Unofficial CP/M
+  Web Site, <http://www.cpm.z80.de/>, which also has the license:
+  <http://www.cpm.z80.de/license.html>.
+
+**Apple**
+- *Inside Macintosh*, volumes I to IV: the boot blocks, the Device Manager
+  and the `.Sony` driver, the Event Manager and the keyboard driver, the
+  low-memory globals, the Z8530 serial ports, the format of resource
+  forks and `FONT` resources, and the key codes (volume III, figure 9).
+- *Inside Macintosh: Text*: keyboard layouts and the international keyboard.
+
+**Other CP/M-68K ports and tools**
+- izmac, my Macintosh Plus emulator used for the tests:
+  <https://github.com/ivanizag/izmac>.- m68, David Lee's 68000 emulator that runs the DRI tools on Linux:
+  <https://github.com/davidly/m68>.
+- Ignacio Teira's CP/M-68K for the Atari ST, the source of the EhBASIC port:
+  <https://github.com/teiram/atari-st-cpm>.
+- Juha Ollila's CP/M-68K for the Amiga, the source of the Kermit and COM
+  builds: <https://github.com/juollila/cpm68k-amiga>.
+- cpmish, David Given's CP/M distribution, for its copy of the DRI sources:
+  <https://github.com/davidgiven/cpmish>.
+- cpmtools, which makes and reads the disk images:
+  <http://www.moria.de/~michael/cpmtools/>.
+- MicroEMACS for CP/M-68K: <http://www.cpm.z80.de/download/me68k.zip>.
+- TE: <https://github.com/MiguelVis/te>.

@@ -1,0 +1,12 @@
+# CP/M-68K on a Macintosh 800K diskette: 1600 blocks of 512 bytes seen as
+# 100 tracks of 64 128-byte sectors; tracks 0-7 hold boot blocks and CP/M.
+diskdef mac800
+  seclen 128
+  tracks 100
+  sectrk 64
+  blocksize 2048
+  maxdir 128
+  skew 0
+  boottrk 8
+  os 2.2
+end
