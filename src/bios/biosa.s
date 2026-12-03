@@ -19,8 +19,10 @@
 trap3	.equ	$8c
 *
 *	_init: called by CPMLIB's entry point, before the CCP starts.
-*	Returns the default drive/user in D0 (0 = A:, user 0).
+*	Returns the default drive/user in D0 (0 = A:, user 0): C: or the
+*	first drive of the disk CP/M started from, when it was a SCSI disk.
 *
+	.globl	_bootdk
 _init:	lea	entry,a0
 	move.l	a0,trap3
 	move.l	#_key1tr,$29e	* Key1Trans: the ROM keyboard driver
@@ -28,6 +30,7 @@ _init:	lea	entry,a0
 	move	#$2000,sr	* supervisor, all interrupts on
 	jsr	_biosinit
 	clr.l	d0
+	move.w	_bootdk,d0
 	rts
 *
 _wboot:	clr.l	d0

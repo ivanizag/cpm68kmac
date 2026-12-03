@@ -108,6 +108,13 @@ $(B)/EJECT.O: src/eject/eject.c $(B)/.tools
 	test -s $@
 
 # RUN80.68K, the CP/M-80 launcher of the software disk
+# HDBOOT.O, the SCSI driver that makes a CP/M disk bootable (cpmhd.py
+# takes its code out of the object)
+$(B)/HDBOOT.O: src/hdboot/hdboot.s $(B)/.tools
+	cp $< $(B)/HDBOOT.S
+	$(M68) AS68.68K -l -u HDBOOT.S
+	test -s $@
+
 $(B)/RUN80.O: src/run80/run80.s $(B)/.tools
 	cp $< $(B)/RUN80.S
 	$(M68) AS68.68K -l -u RUN80.S
@@ -258,9 +265,9 @@ $(MK)/MAKER.BIN: tools/mkapp.py $(MK)/MAKER.O $(DISK)
 $(HD): tools/mkhd.py $(MK)/MAKER.BIN
 	python3 tools/mkhd.py $(MK)/MAKER.BIN $@
 
-$(CPMHD): tools/cpmhd.py $(DISK)
+$(CPMHD): tools/cpmhd.py $(DISK) $(B)/BOOTTRK.BIN $(B)/HDBOOT.O
 	rm -f $@.tmp
-	python3 tools/cpmhd.py new $@.tmp 16 16
+	python3 tools/cpmhd.py new $@.tmp 16 16 --boot $(B)/BOOTTRK.BIN $(B)/HDBOOT.O
 	python3 tools/cpmhd.py fill $@.tmp 0 --from $(DISK)
 	mv $@.tmp $@
 
@@ -275,7 +282,7 @@ hddiskmaker: $(HD)
 SOFTHD = cpm68ksoft.hda
 
 $(SOFTHD): tools/mksoft.py tools/getsoft.py tools/cpmhd.py $(DISK) $(B)/RUN80.68K \
-           $(B)/EHBASIC.68K
+           $(B)/EHBASIC.68K $(B)/BOOTTRK.BIN $(B)/HDBOOT.O
 	python3 tools/mksoft.py $@.tmp
 	mv $@.tmp $@
 

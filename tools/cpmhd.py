@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Make CP/M-68K partitions on SCSI hard disk images.
 
-    cpmhd.py new DISK MB [MB...]              a disk with only CP/M partitions
+    cpmhd.py new DISK MB [MB...] [--boot BOOTTRK.BIN HDBOOT.O]
+                                              a disk with only CP/M partitions,
+                                              which the Mac can start from
+                                              with --boot
     cpmhd.py add DISK MB                      a CP/M partition at the end of
                                               an Apple disk
     cpmhd.py fill DISK N [--from FLOPPY] [FILE...]
@@ -15,10 +18,21 @@ to 32M, 16K up to 64M, at most 4096 of them; 1024 directory entries.  A disk
 made by new has a driver descriptor map with no driver, so that the Mac does
 not try to start from it, and the map itself in blocks 1 to 63.
 
+With --boot the Mac starts CP/M from the disk, with no floppy.  The driver
+descriptor map names a driver of our own, src/hdboot/hdboot.s (HDBOOT.O, as
+AS68 makes it), which the disk carries in an Apple_Driver partition; the
+driver makes a drive of a CPMBOOT partition that holds BOOTTRK.BIN, the boot
+blocks and CPM.SYS as on the floppy's boot tracks.  At offset $60 of block 0
+come 'CPMBOOT!' and the first block and size of that partition, which is how
+the driver knows its disk.  A System floppy in the drive still starts first.
+
 fill takes every file of the CP/M floppy image FLOPPY, user 0, and the FILEs,
 and copies them in with cpmtools (cpmcp): run it in the build container.
 """
 import argparse, os, shutil, struct, subprocess, sys, tempfile
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import dri
 
 BLOCK = 512
 MAP_BLOCKS = 63          # the map, in blocks 1 to 63, as HD SC Setup does
@@ -28,6 +42,8 @@ NAME = b'CP/M-68K'
 MAXBLOCKS = 4096         # CP/M blocks of a drive at most
 DIRENTRIES = 1024
 TRACK = 8192             # a CP/M track, 16 blocks
+DRIVER_BLOCKS = 16       # room for the boot driver
+BOOT_BLOCKS = 128        # the boot area: 64K, as the floppy's boot tracks
 
 
 def geometry(nblk):
@@ -59,6 +75,24 @@ def ddm(total):
     return d
 
 
+def driver(obj):
+    """the code of the boot driver, out of its AS68 object, in whole
+    blocks: it has to be position independent, as the ROM loads it
+    anywhere"""
+    o = dri.parse(obj)
+    code = o['text'] + o['data']
+    n = len(code)
+    at = o['hdr'] + n + o['ssize']          # past the symbols
+    rel = o['raw'][at:at + n]
+    for i in range(0, len(rel), 2):
+        if struct.unpack('>H', rel[i:i + 2])[0] & 7 in (1, 2, 3):
+            raise SystemExit('%s: an absolute address at %#x: not position independent'
+                             % (obj, i))
+    if n > DRIVER_BLOCKS * BLOCK:
+        raise SystemExit('%s: the driver is bigger than %d blocks' % (obj, DRIVER_BLOCKS))
+    return code + bytes(-n % BLOCK)
+
+
 def blocks(mb):
     n = int(mb * 2048)
     if n > MAXBLOCKS * 32:
@@ -83,18 +117,43 @@ def partitions(disk):
     return found
 
 
-def new(disk, sizes):
+def new(disk, sizes, boot=None, names=None):
+    """a disk with CP/M partitions of these sizes in MB, bootable when
+    boot is (BOOTTRK.BIN, HDBOOT.O).  names, if given, name the partitions
+    in the map, which the BIOS shows at the cold boot; else CP/M-68K"""
     sizes = [blocks(mb) for mb in sizes]
-    total = FIRST + sum(sizes)
-    count = 1 + len(sizes)
+    names = [n.encode('ascii')[:31] for n in names] if names else [NAME] * len(sizes)
+    first = FIRST + (DRIVER_BLOCKS + BOOT_BLOCKS if boot else 0)
+    total = first + sum(sizes)
+    count = 1 + len(sizes) + (2 if boot else 0)
+    d = ddm(total)
+    entries = [entry(count, 1, MAP_BLOCKS, b'Apple', b'Apple_partition_map', 0x3)]
+    if boot:
+        code = driver(boot[1])
+        area = open(boot[0], 'rb').read()
+        if len(area) != BOOT_BLOCKS * BLOCK:
+            raise SystemExit('%s: not the %dK of the boot tracks' % (boot[0], BOOT_BLOCKS // 2))
+        bstart = FIRST + DRIVER_BLOCKS
+        # one driver, for the Macintosh (ddType 1)
+        # sbDevType, sbDevId, sbData, sbDrvrCount, then ddBlock, ddSize,
+        # ddType of the one driver
+        struct.pack_into('>HHIHIHH', d, 8, 1, 1, 0, 1, FIRST, len(code) // BLOCK, 1)
+        struct.pack_into('>8sII', d, 0x60, b'CPMBOOT!', bstart, BOOT_BLOCKS)
+        entries.append(entry(count, FIRST, DRIVER_BLOCKS, b'CP/M-68K boot driver',
+                             b'Apple_Driver'))
+        entries.append(entry(count, bstart, BOOT_BLOCKS, b'CP/M-68K boot', b'CPMBOOT'))
+    start = first
+    for n, name in zip(sizes, names):
+        entries.append(entry(count, start, n, name, TYPE))
+        start += n
     with open(disk, 'wb') as f:
-        f.write(ddm(total))
-        f.write(entry(count, 1, MAP_BLOCKS, b'Apple', b'Apple_partition_map', 0x3))
-        start = FIRST
-        for n in sizes:
-            f.write(entry(count, start, n, NAME, TYPE))
-            start += n
-        f.write(bytes(BLOCK * (MAP_BLOCKS - 1 - len(sizes))))
+        f.write(d)
+        for e in entries:
+            f.write(e)
+        f.write(bytes(BLOCK * (MAP_BLOCKS - len(entries))))
+        if boot:
+            f.write(code + bytes(DRIVER_BLOCKS * BLOCK - len(code)))
+            f.write(area)
         for n in sizes:
             f.write(b'\xe5' * (n * BLOCK))      # an empty directory, and more
 
@@ -214,6 +273,7 @@ def main():
     p = sub.add_parser('new')
     p.add_argument('disk')
     p.add_argument('mb', nargs='+', type=float)
+    p.add_argument('--boot', nargs=2, metavar=('BOOTTRK.BIN', 'HDBOOT.O'))
     p = sub.add_parser('add')
     p.add_argument('disk')
     p.add_argument('mb', type=float)
@@ -224,7 +284,7 @@ def main():
     p.add_argument('files', nargs='*')
     a = ap.parse_args()
     if a.cmd == 'new':
-        new(a.disk, a.mb)
+        new(a.disk, a.mb, a.boot)
     elif a.cmd == 'add':
         add(a.disk, a.mb)
     else:

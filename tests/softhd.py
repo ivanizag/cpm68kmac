@@ -4,9 +4,9 @@
     tests/softhd.py --izmac PATH/TO/headless [--rom PATH/TO/macplus.rom]
                     [--no-build] [--jobs N] [--make] [CASE...]
 
-Makes cpm68k.dsk and cpm68ksoft.hda with ./dmake (unless --no-build), then,
-for each case below, boots the floppy with the software disk on the SCSI
-bus, types the case's keys, reads the screen back as text (tests/screen.py)
+Makes cpm68ksoft.hda with ./dmake (unless --no-build), then, for each case
+below, starts the Mac from the software disk, with no floppy (the disk is
+bootable: src/hdboot), types the case's keys, reads the screen back as text (tests/screen.py)
 and looks for what the program should have written.  The cases run in
 parallel, each on its own copy of the disks, in build/softrun/NAME, with the
 screen it ended on.  CASE names choose some of them.
@@ -28,7 +28,9 @@ sys.path.insert(0, os.path.join(ROOT, 'tools'))
 W = r'\w\w\w\w\w'       # ten seconds
 # name: (keys, frames to run after typing, text the screen should have)
 CASES = {
-    'drives': (r'c:\rdir readme.txt\r', 3000, ['H: SCSI 0, 16M', 'C: README   TXT']),
+    'drives': (r'dir readme.txt\r', 3000, ['C: SCSI 0:1, 16M, SYSTEM',
+                                            'H: SCSI 0:6, 16M, GAMES',
+                                            'C>dir', 'C: README   TXT']),
     'eject': (r'c:\rdir eject.68k\r', 3000, ['C: EJECT    68K']),
     'hello80': (r'c:\rcom hello\r' + W, 3000, ['Hello from the 8080']),
     'em': (r'd:\rem readme.txt\r' + W, 3000, ['uEMACS 3.61', 'MicroEMACS 3.6 for']),
@@ -63,11 +65,10 @@ def run(name, keys, frames, izmac, rom, out):
     work = os.path.join(out, name)
     shutil.rmtree(work, ignore_errors=True)
     os.makedirs(work)
-    shutil.copy(os.path.join(ROOT, 'cpm68k.dsk'), os.path.join(work, 'a.dsk'))
     shutil.copy(os.path.join(ROOT, 'cpm68ksoft.hda'), os.path.join(work, 'h.hda'))
     png = os.path.join(work, 'screen.png')
-    r = subprocess.run([izmac, '-rom', rom, '-floppy', 'a.dsk', '-hd', 'h.hda',
-                        '-speed', 'full', '-frames', '700', '-type', keys,
+    r = subprocess.run([izmac, '-rom', rom, '-hd', 'h.hda',
+                        '-speed', 'full', '-frames', '1500', '-type', keys,
                         '-typeframes', str(frames), '-png', png],
                        cwd=work, capture_output=True, text=True)
     open(os.path.join(work, 'izmac.log'), 'w').write(r.stdout + r.stderr)
@@ -92,7 +93,7 @@ def main():
         if c not in CASES:
             ap.error('no case %s: %s' % (c, ' '.join(CASES)))
     if not a.no_build:
-        subprocess.run([os.path.join(ROOT, 'dmake'), 'cpm68k.dsk', 'softhd'], check=True,
+        subprocess.run([os.path.join(ROOT, 'dmake'), 'softhd'], check=True,
                        stdout=subprocess.DEVNULL)
 
     cases = {n: CASES[n] for n in (a.cases or CASES)}

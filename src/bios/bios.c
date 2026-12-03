@@ -516,6 +516,9 @@ struct dph dphtab[NDSK] = {
         { 0L, {0, 0, 0}, dirbuf, &dpb800, csv1, alv1 },
 };
 WORD    ndsk = NFLOP;   /* the drives there are, with the SCSI ones */
+WORD    bootid = -1;    /* the SCSI disk CP/M started from, -1 a floppy */
+LONG    bootblk = -1L;  /* its CPMBOOT partition: CPM.SYS, as on a floppy */
+WORD    bootdk;         /* the drive the CCP starts on: _init gives it */
 
 WORD    setdsk, settrk, setsec;
 BYTE    *setdma;
@@ -862,11 +865,13 @@ BYTE *buf;
         return scsirw(hdid[h], hdbase[h] + blk, n, buf, wr) == 0;
 }
 
-/* a CP/M partition of nblk blocks from block start of the disk at id:
-   the next drive, its parameters from its size */
-hdadd(id, start, nblk)
-WORD id;
+/* a CP/M partition of nblk blocks from block start of the disk at id,
+   the part'th CP/M partition there, called name: the next drive, its
+   parameters from its size */
+hdadd(id, part, start, nblk, name)
+WORD id, part;
 LONG start, nblk;
+REG BYTE *name;
 {
         REG struct dpb *p;
         REG struct dph *d;
@@ -904,9 +909,17 @@ LONG start, nblk;
         cons_out('A' + ndsk);
         prints(": SCSI ");
         cons_out('0' + id);
+        cons_out(':');
+        printd(part);
         prints(", ");
         printd((WORD)((nb << sh) >> 11));
-        prints("M\r\n");
+        prints("M");
+        if (!named(name, "CP/M-68K") && *name) {       /* its own name */
+                prints(", ");
+                for (nd = 0; nd < 32 && name[nd]; nd++)
+                        cons_out(name[nd] >= ' ' && name[nd] < 0x7f ? name[nd] : '?');
+        }
+        prints("\r\n");
         ndsk++;
 }
 
@@ -921,12 +934,13 @@ REG BYTE *p, *s;
 /* look for CP/M partitions on the SCSI disks, at the cold boot */
 hdscan()
 {
-        REG WORD id, i;
+        REG WORD id, i, np;
         REG LONG nmap;
         REG BYTE *b;
 
         b = (BYTE *)&hdblk;
         for (id = 0; id < 7; id++) {
+                np = 0;                 /* its CP/M partitions */
                 for (i = 0; i < 6; i++) hdcdb[i] = 0;
                 hdcdb[0] = 0x12;        /* INQUIRY */
                 hdcdb[4] = 5;
@@ -942,8 +956,14 @@ hdscan()
                         if (scsirw(id, (LONG)i, 1, b, 0)) break;
                         if (hdblk.pmsig != 0x504d) break;               /* PM */
                         nmap = hdblk.pmcount;
-                        if (named(hdblk.pmtype, "CPM68K"))
-                                hdadd(id, hdblk.pmstart, hdblk.pmsize);
+                        if (named(hdblk.pmtype, "CPM68K")) {
+                                if (id == bootid && bootdk == 0)
+                                        bootdk = ndsk;  /* its first drive */
+                                hdadd(id, ++np, hdblk.pmstart, hdblk.pmsize,
+                                    hdblk.pmname);
+                        }
+                        if (named(hdblk.pmtype, "CPMBOOT") && id == bootid)
+                                bootblk = hdblk.pmstart;
                 }
         }
 }
@@ -980,7 +1000,7 @@ LONG vval;
 biosinit()
 {
         LONG lo;
-        REG WORD i;
+        REG WORD i, r;
 
         /* the TPA: from the end of the Mac system heap up to CP/M,
            less 4K for the supervisor stack the boot loader set there */
@@ -1005,7 +1025,34 @@ biosinit()
         prints(" (SETUP to change)\r\n");
         prints("ESC is the Clear key of the keypad, or Command-[\r\n");
         prints("EJECT, or Command-Shift-1 or 2, ejects a disk\r\n");
+        /* started from a SCSI disk, through the driver of src/hdboot,
+           whose refnum is -33 - ID, as Apple's; the floppy's is -5 */
+        r = *(WORD *)0xb34;
+        if (r <= -33 && r >= -39) bootid = -33 - r;
         hdscan();
+}
+
+/* BIOS 53 and 54: read or write the 128-byte sector sec of the boot
+   area of the SCSI disk CP/M started from (SETUP saves the settings
+   there).  -1 when CP/M started from a floppy: its boot area is the
+   first tracks of A:, which the usual calls reach */
+LONG bootio(sec, buf, wr)
+WORD sec, wr;
+REG BYTE *buf;
+{
+        REG BYTE *p;
+        REG WORD i;
+        REG LONG blk;
+
+        if (bootblk < 0L) return -1L;
+        blk = bootblk + (sec >> 2);
+        p = (BYTE *)&hdblk + ((sec & 3) << 7);
+        if (scsirw(bootid, blk, 1, (BYTE *)&hdblk, 0)) return 1L;
+        for (i = 0; i < 128; i++)
+                if (wr) p[i] = buf[i];
+                else buf[i] = p[i];
+        if (wr && scsirw(bootid, blk, 1, (BYTE *)&hdblk, 1)) return 1L;
+        return 0L;
 }
 
 prints(s)
@@ -1049,6 +1096,8 @@ REG LONG d1, d2;
         case 50: return cfginfo();                         /* settings */
         case 51: return ejectdsk((WORD)d1);                /* eject */
         case 52: return dskin((WORD)d1);                   /* disk in? */
+        case 53: return bootio((WORD)d1, (BYTE *)d2, 0);   /* boot area */
+        case 54: return bootio((WORD)d1, (BYTE *)d2, 1);
         }
         return 0L;
 }

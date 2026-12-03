@@ -573,9 +573,18 @@ def drive_editors():
     a.add('ED.68K', dist('DISK3/ED.REL'))
     for n in ('ME.68K', 'ME.TXT', 'TE.68K'):
         a.add(n, f[n], *FLOPPY[n])
-    a.add('EM.68K', getsoft.microemacs(), 'em.rel',
-          'em.rel, with two changes: characters go out through the BIOS whole, '
-          'and the screen has 24 lines')
+    # it looks for EMACS.RC and EMACS.HLP on the current drive, in user 0
+    # there, then on A: (in this user area, then user 0): with no floppy
+    # in A:, as when CP/M started from this disk, that stops at a disk
+    # error.  User 0 of the current drive in place of A:
+    em = getsoft.microemacs()
+    paths = b'\x000:\x00a:\x000a:\x00'
+    if em.count(paths) != 1:
+        sys.exit('MicroEMACS: its search paths are not where they were')
+    em = em.replace(paths, b'\x000:\x000:\x000:\x00\x00')
+    a.add('EM.68K', em, 'em.rel',
+          'em.rel, with three changes: characters go out through the BIOS whole, '
+          'the screen has 24 lines, and it does not look for its files on A:')
     a.add('EMACS.HLP', fetch('emacs.hlp'), 'emacs.hlp')
     a.readme('''EDITORS
 
@@ -885,7 +894,9 @@ def main():
         sys.exit(__doc__.split('\n')[2].strip())
     out = sys.argv[1]
     drives = [(name, mb, make()) for name, mb, make in DRIVES]
-    cpmhd.new(out, [mb for name, mb, _ in drives])
+    cpmhd.new(out, [mb for name, mb, _ in drives],
+              (os.path.join(SYS, 'BOOTTRK.BIN'), os.path.join(SYS, 'HDBOOT.O')),
+              [name for name, mb, _ in drives])
     for n, (name, mb, areas) in enumerate(drives):
         for u, a in areas.items():
             a.sources('%s: (%s), user area %d' % (chr(ord('C') + n), name, u))
