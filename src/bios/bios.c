@@ -276,10 +276,36 @@ WORD evrec[8];          /* EventRecord */
 WORD kpend = -1;        /* a character to give before reading a key */
 WORD kdead;             /* the dead key pressed last, $80-$83, or 0 */
 
+/* Command-Shift-1 and Command-Shift-2 eject the disk in drive A or B, as
+   on the Mac.  The key codes of 1 and 2 are the same on every Plus
+   keyboard.  ejkey returns 1 if the key event in evrec is one of them,
+   which never gives a character, and ejects on the key going down (not
+   on its repeats). */
+#define KEY1    0x12
+#define KEY2    0x13
+LONG ejectdsk();
+
+ejkey()
+{
+        REG WORD k;
+
+        if ((evrec[7] & (CMDKEY | SHIFTKEY)) != (CMDKEY | SHIFTKEY)) return 0;
+        k = (evrec[2] >> 8) & 0x7f;
+        if (k != KEY1 && k != KEY2) return 0;
+        if (evrec[0] == 3) ejectdsk(k - KEY1);  /* keyDown */
+        return 1;
+}
+
+/* a key is waiting, unless it is an eject, which is taken out of the
+   queue here: the BDOS would read it and then wait for a real one */
 cons_stat()
 {
         if (kpend >= 0) return 0xff;
-        return osavail(KEYMASK, evrec) == 0 ? 0xff : 0;
+        while (osavail(KEYMASK, evrec) == 0) {
+                if (!ejkey()) return 0xff;
+                osevent(KEYMASK, evrec);
+        }
+        return 0;
 }
 
 /* the character of key k with modifiers m, or -1 */
@@ -337,6 +363,7 @@ cons_in()
                 while (osevent(KEYMASK, evrec) != 0)
                         ;
                 invcell(crow, ccol);
+                if (ejkey()) continue;
                 /* message: key code in bits 8-15 */
                 c = xlate((evrec[2] >> 8) & 0x7f, evrec[7]);
                 if (c < 0) continue;
@@ -357,7 +384,7 @@ cons_in()
         }
 }
 
-/* BIOS function 23, ours: the address of the settings, for SETUP:
+/* BIOS function 50, ours: the address of the settings, for SETUP:
    where CP/M starts (a long), then cfg[] and kbd[] as saved on disk */
 LONG cfginfo()
 {
@@ -603,6 +630,47 @@ WORD dsk, flags;
         return (LONG)&dphtab[dsk];
 }
 
+/* BIOS function 51, ours: eject the disk in drive dsk, for EJECT.  What
+   the track buffers hold of it is written back first, and forgotten.
+   Returns 0 or the Mac error. */
+LONG ejectdsk(dsk)
+WORD dsk;
+{
+        REG WORD i;
+
+        if (dsk < 0 || dsk >= NDSK) return -1L;
+        for (i = 0; i < NBUF; i++)
+                if (tbval[i] && tbdsk[i] == dsk) {
+                        flush1(i);
+                        tbval[i] = 0;
+                }
+        clrpb();
+        pb.vrefnum = dsk + 1;
+        pb.refnum = SONY;
+        pb.cscode = 7;          /* ejectCode */
+        return (LONG)macctl(&pb);
+}
+
+/* BIOS function 52, ours: 1 if there is a disk in drive dsk, 0 if not,
+   from the driver's drive status, which does not touch the disk */
+LONG dskin(dsk)
+WORD dsk;
+{
+        REG LONG r;
+
+        if (dsk < 0 || dsk >= NDSK) return 0L;
+        clrpb();
+        pb.vrefnum = dsk + 1;
+        pb.refnum = SONY;
+        pb.cscode = 8;          /* drvStsCode */
+        if (macstat(&pb) != 0) return 0L;
+        /* diskInPlace, the byte at 31: 1 or 2 a disk, 0 none, negative
+           while one is being ejected */
+        r = pb.misc & 0xffL;
+        if (r >= 1L && r <= 127L) return 1L;
+        return 0L;
+}
+
 /************************************************************************/
 /*      Exception vectors.  The Mac ROM keeps the A-line trap and the   */
 /*      interrupt autovectors: nobody else may take them.               */
@@ -645,11 +713,13 @@ biosinit()
         scrn = (BYTE *)(SCRNBASE + YOFF * RB);
         clrscr();
         initdsks();
-        prints("CP/M-68K 1.3 for the Macintosh Plus\r\n");
+        prints("CP/M-68K 1.3 for the Macintosh Plus https://github.com/ivanizag/cpm68kmac\r\n");
         prints("Keyboard ");
         for (i = 0; i < 8 && kbd[i]; i++) cons_out(kbd[i]);
         prints(BLACKBG ? ", black background" : ", white background");
         prints(" (SETUP to change)\r\n");
+        prints("ESC is the Clear key of the keypad, or Command-[\r\n");
+        prints("EJECT, or Command-Shift-1 or 2, ejects a disk\r\n");
 }
 
 prints(s)
@@ -689,7 +759,10 @@ REG LONG d1, d2;
         case 20: iobyte = (WORD)d1; break;                 /* SETIOB */
         case 21: return flush() ? 0L : 0xffffL;            /* FLUSH */
         case 22: return setxvect((WORD)d1, d2);            /* SETXVECT */
-        case 23: return cfginfo();                         /* ours: for SETUP */
+        /* ours, from 50, apart from DRI's */
+        case 50: return cfginfo();                         /* settings */
+        case 51: return ejectdsk((WORD)d1);                /* eject */
+        case 52: return dskin((WORD)d1);                   /* disk in? */
         }
         return 0L;
 }

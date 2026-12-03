@@ -102,3 +102,23 @@ It takes about 10 seconds. The files of the run are in `build/selfhost`.
 - Alcyon C: `*(WORD *)&array[k]` reads one byte. K&R C passes a WORD where
   a LONG parameter is expected without converting it, so every value given
   to `v()` is cast to LONG.
+
+## CP/M Disk Maker
+
+```
+tests/maker.py --izmac PATH/TO/headless
+```
+
+This checks the Mac application of the hard disk image (`make hd`), which
+writes the CP/M boot disk on a floppy.
+
+- `./dmake build/maker/TEST.HDA` makes the hard disk of `make hd`, with CP/M
+  Disk Maker in the System Folder in place of the Finder. The Mac starts it
+  by itself, and the test needs no mouse to open it.
+- The script boots it, puts a blank 800K floppy in the internal drive with
+  izmac's `-insert` option once the program is running, and types Return.
+- The program formats the floppy, writes the image, reads it back and
+  ejects it. The script then checks that the floppy is `cpm68k.dsk` byte
+  for byte.
+
+The files of the run are in `build/makerrun`.

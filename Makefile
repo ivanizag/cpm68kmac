@@ -98,6 +98,20 @@ $(B)/SETUP.68K: $(B)/SETUPS.O $(B)/SETUP.O $(B)/LAYOUTS.O
 	$(M68) LO68.68K -r -o SETUP.68K SETUPS.O SETUP.O LAYOUTS.O CLIB
 	test -s $@
 
+# EJECT.68K, with SETUP's start-up
+$(B)/EJECT.O: src/eject/eject.c $(B)/.tools
+	cp $< $(B)/EJECT.C
+	$(M68) CP68.68K EJECT.C EJECT.I
+	$(M68) C068.68K EJECT.I EJECT.1 EJECT.2 EJECT.3
+	$(M68) C168.68K EJECT.1 EJECT.2 EJECT.S
+	$(M68) AS68.68K -l -u EJECT.S
+	test -s $@
+
+$(B)/EJECT.68K: $(B)/SETUPS.O $(B)/EJECT.O
+	rm -f $@
+	$(M68) LO68.68K -r -o EJECT.68K SETUPS.O EJECT.O CLIB
+	test -s $@
+
 $(B)/BOOT.O: src/boot/boot.s $(B)/.tools
 	cp $< $(B)/BOOT.S
 	$(M68) AS68.68K -p BOOT.S > BOOT.LST
@@ -197,10 +211,10 @@ $(ME)/ME.68K: $(ME)/MAIN.O $(ME)/ME.LIB $(ME)/BIOS.O
 	cd $(ME) && m68 LO68.68K -r -u_nofloat -o ME.68K S.O MAIN.O ME.LIB BIOS.O CLIB
 	test -s $@
 
-$(DISK): $(B)/BOOTTRK.BIN tools/diskdefs $(DISKFILES) $(DISKTEXT) $(B)/SETUP.68K $(B)/DISKOPTS
+$(DISK): $(B)/BOOTTRK.BIN tools/diskdefs $(DISKFILES) $(DISKTEXT) $(B)/SETUP.68K $(B)/EJECT.68K $(B)/DISKOPTS
 	rm -f $@.tmp
 	cd tools && mkfs.cpm -f mac800 -b ../$(B)/BOOTTRK.BIN ../$@.tmp
-	for f in $(DISKFILES) $(B)/SETUP.68K; do \
+	for f in $(DISKFILES) $(B)/SETUP.68K $(B)/EJECT.68K; do \
 	  n=$$(basename $$f .REL); n=$${n%.68K}.68K; \
 	  (cd tools && cpmcp -f mac800 ../$@.tmp ../$$f 0:$$n) || exit 1; \
 	done
@@ -210,6 +224,31 @@ $(DISK): $(B)/BOOTTRK.BIN tools/diskdefs $(DISKFILES) $(DISKTEXT) $(B)/SETUP.68K
 	truncate -s 819200 $@.tmp
 	mv $@.tmp $@
 	cd tools && cpmls -f mac800 ../$@
+
+# A hard disk for a BlueSCSI (make hd): System 6.0.8, downloaded, and CP/M
+# Disk Maker (src/maker/maker.s), a Mac application that writes the boot
+# disk to a floppy.  See tools/mkapp.py and tools/mkhd.py.
+MK = build/maker
+HD = cpm68k.hda
+
+$(MK)/MAKER.O: src/maker/maker.s $(B)/.tools
+	mkdir -p $(MK)
+	cp $< $(MK)/MAKER.S
+	cp $(B)/AS68.68K $(B)/AS68SYMB.DAT $(MK)/
+	cd $(MK) && m68 AS68.68K -p MAKER.S > MAKER.LST
+	test -s $@
+
+$(MK)/MAKER.BIN: tools/mkapp.py $(MK)/MAKER.O $(DISK)
+	python3 tools/mkapp.py $(MK)/MAKER.O $(DISK) $@
+
+$(HD): tools/mkhd.py $(MK)/MAKER.BIN
+	python3 tools/mkhd.py $(MK)/MAKER.BIN $@
+
+# the same with CP/M Disk Maker as the Finder, which the Mac then starts
+$(MK)/TEST.HDA: tools/mkhd.py $(MK)/MAKER.BIN
+	python3 tools/mkhd.py --test $(MK)/MAKER.BIN $@
+
+hd: $(HD)
 
 # The test suite: TESTS.68K on a copy of the system disk.  tests/run.py
 # runs it in izmac; see tests/README.md.
@@ -275,9 +314,9 @@ $(SELFB): $(SELFSRC) $(SELFDATA) $(B)/BOOTTRK.BIN
 selfdisks: $(SELFA) $(SELFB)
 
 clean:
-	rm -rf build/sys $(ME) $(TE) $(DISK) $(TESTDISK) $(SELFA) $(SELFB)
+	rm -rf build/sys $(ME) $(TE) $(MK) $(DISK) $(HD) $(TESTDISK) $(SELFA) $(SELFB)
 
-.PHONY: all clean testdisk selfdisks FORCE
+.PHONY: all clean hd testdisk selfdisks FORCE
 # a target whose recipe fails is removed, so that a half-made file (LO68
 # writes its output even when symbols are missing) is not taken as done
 .DELETE_ON_ERROR:
