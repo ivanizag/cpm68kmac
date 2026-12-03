@@ -57,6 +57,8 @@ def main():
     modemin = os.path.join(a.out, 'modemin.bin')
     screen = os.path.join(a.out, 'screen.png')
     shutil.copy(os.path.join(ROOT, 'build', 'tests.dsk'), disk)
+    hd = os.path.join(a.out, 'tests.hda')
+    shutil.copy(os.path.join(ROOT, 'build', 'tests.hda'), hd)
     open(modemin, 'wb').write(READER_INPUT)
 
     cmd = [os.path.abspath(a.izmac), '-rom', a.rom,
@@ -64,7 +66,7 @@ def main():
            '-printer', 'raw', '-printerport', 'modem', '-printerfile', serial,
            '-modemin', modemin, '-stopon', 'TESTS FINISHED',
            '-type', r'tests\r', '-typeframes', str(a.frames),
-           '-png', screen, '-floppy', disk]
+           '-png', screen, '-floppy', disk, '-hd', hd]
     run = subprocess.run(cmd, cwd=a.out, capture_output=True, text=True)
     open(os.path.join(a.out, 'izmac.log'), 'w').write(run.stdout + run.stderr)
 

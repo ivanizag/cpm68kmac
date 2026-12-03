@@ -9,11 +9,13 @@ tests/run.py --izmac PATH/TO/headless
 ```
 
 Or set `IZMAC_HEADLESS` instead of the option. The script
-builds `build/tests.dsk` with `./dmake testdisk` (skip with `--no-build`),
-boots it, types `tests`, and exits with status 0 only if every check passed.
-The run leaves its files in `build/testrun`: `serial.txt` (every line the
-program reported), `screen.png` (the screen at the end), `izmac.log` and the
-disk as the run left it.
+builds `build/tests.dsk` and `build/tests.hda` with `./dmake testdisk`
+(skip with `--no-build`), boots the floppy with the hard disk on SCSI ID 0,
+types `tests`, and exits with status 0 only if every check passed. The hard
+disk has three CP/M partitions, C: 2M, D: 1M and E: 17M, one for each kind
+of format the BIOS works out. The run leaves its files in `build/testrun`:
+`serial.txt` (every line the program reported), `screen.png` (the screen at
+the end), `izmac.log` and the disks as the run left them.
 
 ## What you need
 
@@ -109,10 +111,10 @@ It takes about 10 seconds. The files of the run are in `build/selfhost`.
 tests/maker.py --izmac PATH/TO/headless
 ```
 
-This checks the Mac application of the hard disk image (`make hd`), which
+This checks the Mac application of the hard disk image (`make hddiskmaker`), which
 writes the CP/M boot disk on a floppy.
 
-- `./dmake build/maker/TEST.HDA` makes the hard disk of `make hd`, with CP/M
+- `./dmake build/maker/TEST.HDA` makes the hard disk of `make hddiskmaker`, with CP/M
   Disk Maker in the System Folder in place of the Finder. The Mac starts it
   by itself, and the test needs no mouse to open it.
 - The script boots it, puts a blank 800K floppy in the internal drive with

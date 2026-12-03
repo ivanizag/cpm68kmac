@@ -484,7 +484,7 @@ tbios()
             dpb[0] == 64 && ((BYTE *)dpb)[2] == 4 && ((BYTE *)dpb)[3] == 15 &&
             dpb[3] == 367 && dpb[4] == 127 && dpb[7] == 8);
         t("bios09 seldsk B:", BI(9, 1, 0) != 0L);
-        v("bios09 seldsk C: does not exist", BI(9, 2, 0), 0L);
+        v("bios09 seldsk F: does not exist", BI(9, 5, 0), 0L);
         BI(9, 0, 0);
 
         v("bios16 sectran: none", BI(16, 5, 0), 5L);
@@ -541,8 +541,8 @@ tbios()
         v("bios50 settings: version", (LONG)*(WORD *)(cfg + 4), 1L);
         v("bios52 there is a disk in A:", BI(52, 0, 0), 1L);
         v("bios52 there is none in B:", BI(52, 1, 0), 0L);
-        v("bios52 nor in C:, which does not exist", BI(52, 2, 0), 0L);
-        t("bios51 eject C:, which does not exist, fails", BI(51, 2, 0) != 0L);
+        v("bios52 nor in F:, which does not exist", BI(52, 5, 0), 0L);
+        t("bios51 eject F:, which does not exist, fails", BI(51, 5, 0) != 0L);
         BI(51, 1, 0);
         t("bios51 eject B:, which is empty, returns", 1);
         v("bios52 and A: still has its disk", BI(52, 0, 0), 1L);
@@ -891,6 +891,93 @@ tsystem()
 }
 
 /************************************************************************/
+/*      SCSI disks: tests.hda, three CPM68K partitions, C: 2M, D: 1M    */
+/*      and E: 17M; on C:, HDTEST.TXT                                   */
+/************************************************************************/
+
+/* the disk parameters of drive d: spt, bsh, blm, exm, dsm, drm, al0, al1,
+   cks and off as one would write them */
+WORD isdpb(d, bsh, blm, exm, dsm, al0)
+WORD d, bsh, blm, exm, dsm, al0;
+{
+        REG LONG dph;
+        REG BYTE *p;
+
+        dph = BI(9, d, 0);
+        if (dph == 0L) return 0;
+        p = *(BYTE **)(dph + 14);
+        return getw(p) == 64 && p[2] == bsh && p[3] == blm && p[4] == exm &&
+            getw(p + 6) == dsm && getw(p + 8) == 1023 &&
+            (p[10] & 0xff) == al0 && p[11] == 0 &&
+            getw(p + 12) == 0 && getw(p + 14) == 0;
+}
+
+/* make a file of n records on drive d, read it back, delete it */
+WORD hdfile(d, n)
+WORD d, n;
+{
+        REG WORD i, ok;
+
+        setfcb(fcb, "HDTEST  TMP");
+        fcb[0] = d + 1;
+        BD(19, fcb);
+        if ((BD(22, fcb) & 0xff) == 0xff) return 0;
+        ok = 1;
+        for (i = 0; i < n; i++) {
+                fill(i);
+                copy(dma, rec, 128);
+                if (BD(21, fcb) & 0xff) ok = 0;
+        }
+        if ((BD(16, fcb) & 0xff) == 0xff) ok = 0;
+        setfcb(fcb, "HDTEST  TMP");
+        fcb[0] = d + 1;
+        if ((BD(15, fcb) & 0xff) == 0xff) return 0;
+        for (i = 0; i < n; i++)
+                if ((BD(20, fcb) & 0xff) || !isfill(i)) ok = 0;
+        if ((BD(20, fcb) & 0xff) == 0) ok = 0;  /* and no more */
+        BD(19, fcb);
+        return ok;
+}
+
+tscsi()
+{
+        REG WORD i, ok;
+
+        outs("-- SCSI disks: CPM68K partitions\r\n");
+        BD(26, dma);
+        t("scsi C: 2M, 512 blocks of 4K", isdpb(2, 5, 31, 1, 511, 0xff));
+        t("scsi D: 1M, 256 blocks of 4K, 8-bit block numbers",
+            isdpb(3, 5, 31, 3, 255, 0xff));
+        t("scsi E: 17M, 2176 blocks of 8K", isdpb(4, 6, 63, 3, 2175, 0xf0));
+        v("scsi bios52 C: has its disk", BI(52, 2, 0), 1L);
+        t("scsi bios51 C: does not eject", BI(51, 2, 0) != 0L);
+
+        BI(9, 2, 0);
+        v("scsi bios13 read the directory of C:", rdsec(0, 0, sec), 0L);
+        t("scsi the first entry is HDTEST.TXT", same(&sec[1], "HDTEST  TXT", 11));
+        /* the last sector of C:, past anything there */
+        for (i = 0; i < 128; i++) sec2[i] = i ^ 0xa5;
+        v("scsi bios14 write the last sector of C:", wrsec(255, 63, sec2, 0), 0L);
+        v("scsi bios21 flush", BI(21, 0, 0), 0L);
+        for (i = 10; i < 15; i++) rdsec(i, 0, sec);     /* push it out */
+        for (i = 0; i < 128; i++) sec2[i] = 0;
+        v("scsi bios13 read it back", rdsec(255, 63, sec2), 0L);
+        ok = 1;
+        for (i = 0; i < 128; i++) if ((sec2[i] & 0xff) != ((i ^ 0xa5) & 0xff)) ok = 0;
+        t("scsi what was written came back from the disk", ok);
+        BI(9, 0, 0);
+
+        setfcb(fcb, "HDTEST  TXT");
+        fcb[0] = 3;
+        t("scsi bdos15 open C:HDTEST.TXT", (BD(15, fcb) & 0xff) != 0xff);
+        v("scsi bdos20 read it", BD(20, fcb) & 0xff, 0L);
+        t("scsi it holds what the build put there", same(dma, "CP/M on a SCSI disk", 19));
+        t("scsi a file of 600 records on D:", hdfile(3, 600));
+        t("scsi a file of 600 records on E:", hdfile(4, 600));
+        BD(14, 0);
+}
+
+/************************************************************************/
 
 /* the end of a phase */
 done(p)
@@ -949,6 +1036,7 @@ BYTE *bp;
         tbios();
         tbdoscon();
         tfiles();
+        tscsi();
         tsystem();
         done("P1");
         dma[0] = 8;     /* count, the line, a NUL */

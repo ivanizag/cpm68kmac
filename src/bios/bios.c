@@ -23,7 +23,7 @@
 /* asm glue in biosa.s */
 extern WORD macread(), macwrit(), macctl(), macstat();
 extern WORD osevent(), osavail(), flushev(), initevs();
-extern WORD sccin(), sccist(), sccost();
+extern WORD sccin(), sccist(), sccost(), scsiio();
 
 /* the serial ports, as sccinit() and friends in biosa.s take them */
 #define PRINTER 0L      /* LIST: the printer port, with handshake */
@@ -394,12 +394,16 @@ LONG cfginfo()
 }
 
 /************************************************************************/
-/*      Disks: the internal and external floppy drives, 800K, through   */
-/*      the ROM .Sony driver.  A CP/M track is 16 blocks of 512 bytes,  */
-/*      64 sectors of 128; tracks 0-7 hold the boot blocks and CP/M.    */
+/*      Disks: A: and B: are the internal and external floppy drives,   */
+/*      800K, through the ROM .Sony driver; C: and on are the CP/M      */
+/*      partitions found on the SCSI disks.  A CP/M track is 16 blocks  */
+/*      of 512 bytes, 64 sectors of 128; on a floppy tracks 0-7 hold    */
+/*      the boot blocks and CP/M.                                       */
 /************************************************************************/
 
-#define NDSK    2
+#define NFLOP   2       /* floppy drives */
+#define NHD     6       /* SCSI drives at most, C: to H: */
+#define NDSK    (NFLOP + NHD)
 #define SONY    (-5)    /* .Sony driver refnum */
 #define TRKSHFT 13      /* 8192 bytes per track */
 #define TRKSZ   8192L
@@ -438,6 +442,7 @@ struct dph dphtab[NDSK] = {
         { 0L, {0, 0, 0}, dirbuf, &dpb800, csv0, alv0 },
         { 0L, {0, 0, 0}, dirbuf, &dpb800, csv1, alv1 },
 };
+WORD    ndsk = NFLOP;   /* the drives there are, with the SCSI ones */
 
 WORD    setdsk, settrk, setsec;
 BYTE    *setdma;
@@ -485,6 +490,8 @@ dskxfer(dsk, trk, blk, n, buf, wr)
 WORD dsk, trk, blk, n, wr;
 BYTE *buf;
 {
+        if (dsk >= NFLOP)
+                return hdxfer(dsk - NFLOP, ((LONG)trk << 4) + blk, n, buf, wr);
         clrpb();
         pb.vrefnum = dsk + 1;
         pb.refnum = SONY;
@@ -617,7 +624,7 @@ WORD dsk, flags;
 {
         REG WORD i;
 
-        if (dsk < 0 || dsk >= NDSK) return 0L;
+        if (dsk < 0 || dsk >= ndsk) return 0L;
         setdsk = dsk;
         if (!(flags & 1)) {
                 for (i = 0; i < NBUF; i++)
@@ -625,7 +632,7 @@ WORD dsk, flags;
                                 flush1(i);
                                 tbval[i] = 0;
                         }
-                dskxfer(dsk, 0, 0, 1, prime, 0);
+                if (dsk < NFLOP) dskxfer(dsk, 0, 0, 1, prime, 0);
         }
         return (LONG)&dphtab[dsk];
 }
@@ -638,7 +645,7 @@ WORD dsk;
 {
         REG WORD i;
 
-        if (dsk < 0 || dsk >= NDSK) return -1L;
+        if (dsk < 0 || dsk >= NFLOP) return -1L;       /* not a floppy */
         for (i = 0; i < NBUF; i++)
                 if (tbval[i] && tbdsk[i] == dsk) {
                         flush1(i);
@@ -652,13 +659,15 @@ WORD dsk;
 }
 
 /* BIOS function 52, ours: 1 if there is a disk in drive dsk, 0 if not,
-   from the driver's drive status, which does not touch the disk */
+   from the driver's drive status, which does not touch the disk.  A
+   SCSI drive always has its disk. */
 LONG dskin(dsk)
 WORD dsk;
 {
         REG LONG r;
 
-        if (dsk < 0 || dsk >= NDSK) return 0L;
+        if (dsk >= NFLOP && dsk < ndsk) return 1L;
+        if (dsk < 0 || dsk >= NFLOP) return 0L;
         clrpb();
         pb.vrefnum = dsk + 1;
         pb.refnum = SONY;
@@ -669,6 +678,209 @@ WORD dsk;
         r = pb.misc & 0xffL;
         if (r >= 1L && r <= 127L) return 1L;
         return 0L;
+}
+
+/************************************************************************/
+/*      SCSI disks, through the ROM SCSI Manager.  At the cold boot the */
+/*      BIOS looks at every SCSI id but the Mac's own, 7, and reads the */
+/*      Apple partition map of each disk there: every partition of type */
+/*      CPM68K becomes a drive, C: on, in the order of the ids and of   */
+/*      the map.  Nothing else on the bus gets a letter.  A drive is at */
+/*      most 4096 CP/M blocks, of 4K up to 16M, 8K up to 32M, 16K up to */
+/*      64M; past that only the first 64M are used.  1024 directory     */
+/*      entries, no checksums: the disk does not change under CP/M.     */
+/************************************************************************/
+
+#define HDMAXB  4096            /* CP/M blocks of a drive at most */
+#define HDDIR   1024            /* directory entries */
+
+WORD    hdid[NHD];              /* the SCSI id of each drive */
+LONG    hdbase[NHD];            /* the first block of its partition */
+struct dpb hddpb[NHD];
+BYTE    hdalv[NHD][HDMAXB / 8];
+BYTE    hdcsv[2];               /* no checksums, but somewhere to point */
+/* a block of the disk, read as a partition map entry; a struct, as
+   Alcyon C takes a long through a cast word pointer as a word */
+struct pment {
+        WORD    pmsig;          /*  0 PM, or ER in block 0 */
+        WORD    pmbsize;        /*  2 block size, in block 0 */
+        LONG    pmcount;        /*  4 entries in the map */
+        LONG    pmstart;        /*  8 first block of the partition */
+        LONG    pmsize;         /* 12 and its blocks */
+        BYTE    pmname[32];     /* 16 */
+        BYTE    pmtype[32];     /* 48 */
+        WORD    pmrest[216];
+} hdblk;
+BYTE    hdcdb[10];              /* the command block */
+
+/* the transfer instruction block: scInc, the buffer and the count,
+   then scStop.  A struct: Alcyon C stores a long through a cast word
+   pointer as a word. */
+struct tibi {
+        WORD    tbop;
+        LONG    tbp1;
+        LONG    tbp2;
+} hdtib[2];
+
+/* the command in hdcdb, of len bytes, to SCSI target id, with n bytes
+   of data to or from buf; up to three times, as the first command
+   after a reset fails with a unit attention.  0, or -1 when nobody is
+   there, or 1. */
+WORD scsicmd(id, len, buf, n, wr)
+WORD id, len, wr;
+BYTE *buf;
+LONG n;
+{
+        REG WORD i, r;
+
+        for (i = 0; i < 3; i++) {
+                hdtib[0].tbop = 1;      /* scInc */
+                hdtib[0].tbp1 = (LONG)buf;
+                hdtib[0].tbp2 = n;
+                hdtib[1].tbop = 7;      /* scStop */
+                hdtib[1].tbp1 = 0L;
+                hdtib[1].tbp2 = 0L;
+                r = scsiio((LONG)id, (LONG)hdcdb, (LONG)len,
+                    n ? (LONG)hdtib : 0L, (LONG)wr);
+                if (r <= 0) return r;
+        }
+        return r;
+}
+
+/* READ or WRITE n blocks from block blk of the disk at id, the six
+   byte form when it reaches, else the ten byte one */
+WORD scsirw(id, blk, n, buf, wr)
+WORD id, n, wr;
+LONG blk;
+BYTE *buf;
+{
+        REG WORD len;
+
+        if (blk < 0x200000L) {
+                hdcdb[0] = wr ? 0x0a : 0x08;
+                hdcdb[1] = blk >> 16;
+                hdcdb[2] = blk >> 8;
+                hdcdb[3] = blk;
+                hdcdb[4] = n;
+                hdcdb[5] = 0;
+                len = 6;
+        } else {
+                hdcdb[0] = wr ? 0x2a : 0x28;
+                hdcdb[1] = 0;
+                hdcdb[2] = blk >> 24;
+                hdcdb[3] = blk >> 16;
+                hdcdb[4] = blk >> 8;
+                hdcdb[5] = blk;
+                hdcdb[6] = 0;
+                hdcdb[7] = 0;
+                hdcdb[8] = n;
+                hdcdb[9] = 0;
+                len = 10;
+        }
+        return scsicmd(id, len, buf, (LONG)n << 9, wr);
+}
+
+/* dskxfer for SCSI drive h: blocks from blk of its partition */
+hdxfer(h, blk, n, buf, wr)
+WORD h, n, wr;
+LONG blk;
+BYTE *buf;
+{
+        return scsirw(hdid[h], hdbase[h] + blk, n, buf, wr) == 0;
+}
+
+/* a CP/M partition of nblk blocks from block start of the disk at id:
+   the next drive, its parameters from its size */
+hdadd(id, start, nblk)
+WORD id;
+LONG start, nblk;
+{
+        REG struct dpb *p;
+        REG struct dph *d;
+        REG WORD h, sh, nd;
+        REG LONG nb;
+
+        if (ndsk >= NDSK) return;
+        nblk &= ~15L;                   /* whole tracks */
+        sh = 3;                         /* 4K blocks: 8 of 512 */
+        while (sh < 5 && (nblk >> sh) > HDMAXB) sh++;
+        nb = nblk >> sh;
+        if (nb > HDMAXB) nb = HDMAXB;   /* the first 64M */
+        if (nb < 64L) return;           /* too small for anything */
+        h = ndsk - NFLOP;
+        hdid[h] = id;
+        hdbase[h] = start;
+        p = &hddpb[h];
+        p->spt = 64;
+        p->bsh = sh + 2;
+        p->blm = (1 << (sh + 2)) - 1;
+        p->exm = nb > 256L ? (1 << (sh - 2)) - 1 : (1 << (sh - 1)) - 1;
+        p->dsm = nb - 1;
+        p->drm = HDDIR - 1;
+        nd = (HDDIR / 16) >> sh;        /* directory blocks: 8, 4 or 2 */
+        p->al0 = 0xff00 >> nd;
+        p->al1 = 0;
+        p->cks = 0;
+        p->off = 0;
+        d = &dphtab[ndsk];
+        d->xltp = 0L;
+        d->dirbufp = dirbuf;
+        d->dpbp = p;
+        d->csvp = hdcsv;
+        d->alvp = hdalv[h];
+        cons_out('A' + ndsk);
+        prints(": SCSI ");
+        cons_out('0' + id);
+        prints(", ");
+        printd((WORD)((nb << sh) >> 11));
+        prints("M\r\n");
+        ndsk++;
+}
+
+/* is the 32 byte name at p the string s */
+named(p, s)
+REG BYTE *p, *s;
+{
+        while (*s) if (*p++ != *s++) return 0;
+        return *p == 0;
+}
+
+/* look for CP/M partitions on the SCSI disks, at the cold boot */
+hdscan()
+{
+        REG WORD id, i;
+        REG LONG nmap;
+        REG BYTE *b;
+
+        b = (BYTE *)&hdblk;
+        for (id = 0; id < 7; id++) {
+                for (i = 0; i < 6; i++) hdcdb[i] = 0;
+                hdcdb[0] = 0x12;        /* INQUIRY */
+                hdcdb[4] = 5;
+                if (scsicmd(id, 6, b, 5L, 0)) continue;
+                if (b[0] != 0) continue;        /* not a disk */
+                hdcdb[0] = 0;           /* TEST UNIT READY */
+                hdcdb[4] = 0;
+                if (scsicmd(id, 6, b, 0L, 0)) continue;
+                if (scsirw(id, 0L, 1, b, 0)) continue;
+                if (hdblk.pmsig != 0x4552 || hdblk.pmbsize != 512) continue; /* ER */
+                nmap = 1L;
+                for (i = 1; i <= nmap && i < 64; i++) {
+                        if (scsirw(id, (LONG)i, 1, b, 0)) break;
+                        if (hdblk.pmsig != 0x504d) break;               /* PM */
+                        nmap = hdblk.pmcount;
+                        if (named(hdblk.pmtype, "CPM68K"))
+                                hdadd(id, hdblk.pmstart, hdblk.pmsize);
+                }
+        }
+}
+
+/* n in decimal */
+printd(n)
+WORD n;
+{
+        if (n >= 10) printd(n / 10);
+        cons_out('0' + n % 10);
 }
 
 /************************************************************************/
@@ -720,6 +932,7 @@ biosinit()
         prints(" (SETUP to change)\r\n");
         prints("ESC is the Clear key of the keypad, or Command-[\r\n");
         prints("EJECT, or Command-Shift-1 or 2, ejects a disk\r\n");
+        hdscan();
 }
 
 prints(s)

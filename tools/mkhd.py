@@ -56,7 +56,7 @@ the keyboard layout and the background. EJECT, or Command-Shift-1 or 2,
 ejects a disk.
 
 The CP/M on the disk is the one this hard disk was built with. To get a
-newer one, build the hard disk again (make hd).
+newer one, build the hard disk again (make hddiskmaker).
 """
 
 

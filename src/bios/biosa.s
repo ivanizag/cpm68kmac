@@ -99,6 +99,65 @@ trapret: movem.l (a7)+,d1-d7/a1-a6
 	ext.l	d0
 	rts
 *
+*	scsiio(id, cdb, len, tib, wr): one SCSI command to target id,
+*	through the ROM SCSI Manager (_SCSIDispatch, Pascal calls): the
+*	command block cdb of len bytes, then, if tib is not 0, the data
+*	through that transfer instruction block, written if wr, else read.
+*	Returns 0 when it went well, -1 when nothing answers at that id,
+*	and 1 for any other failure.  All arguments long.
+*
+	.globl	_scsiio
+_scsiio: movem.l d1-d7/a1-a6,-(a7)
+	lea	56(a7),a2	* the arguments, past 13 registers and the return
+	clr.w	-(a7)
+	move.w	#1,-(a7)	* SCSIGet: the bus
+	.dc.w	$a815
+	move.w	(a7)+,d3
+	bne	sc8
+	clr.w	-(a7)
+	move.w	2(a2),-(a7)	* id
+	move.w	#2,-(a7)	* SCSISelect
+	.dc.w	$a815
+	move.w	(a7)+,d3
+	bne	sc7		* nobody there; the bus is free again
+	clr.w	-(a7)
+	move.l	4(a2),-(a7)	* cdb
+	move.w	10(a2),-(a7)	* len
+	move.w	#3,-(a7)	* SCSICmd
+	.dc.w	$a815
+	move.w	(a7)+,d3
+	bne	sc5
+	move.l	12(a2),d0	* tib
+	beq	sc5
+	clr.w	-(a7)
+	move.l	d0,-(a7)
+	moveq	#5,d0		* SCSIRead
+	tst.l	16(a2)
+	beq	sc4
+	moveq	#6,d0		* SCSIWrite
+sc4:	move.w	d0,-(a7)
+	.dc.w	$a815
+	move.w	(a7)+,d3
+sc5:	clr.w	-(a7)		* SCSIComplete, always after a select
+	pea	scstat
+	pea	scmsg
+	move.l	#300,-(a7)	* ticks to wait, 5 seconds
+	move.w	#4,-(a7)
+	.dc.w	$a815
+	move.w	(a7)+,d0
+	or.w	d0,d3
+	move.w	scstat,d0
+	and.w	#$3e,d0		* the status byte: 0 good
+	or.w	d0,d3
+	beq	sc9
+sc8:	moveq	#1,d3
+	bra	sc9
+sc7:	moveq	#-1,d3
+sc9:	move.w	d3,d0
+	ext.l	d0
+	movem.l	(a7)+,d1-d7/a1-a6
+	rts
+*
 *	The serial ports, driven on the SCC directly with polling: the ROM
 *	serial drivers live in a resource CP/M has no Resource Manager for.
 *	port is the offset of the control register: 0 printer port
@@ -192,6 +251,8 @@ sn1:	btst	#0,0(a1,d1.w)
 *
 	.data
 _cpmbase: .dc.l	cpm		* lowest address of CP/M
+scstat:	.dc.w	0		* SCSIComplete's status
+scmsg:	.dc.w	0		* and message
 *
 *	register, value pairs for sccinit, ended by -1; the registers 8 to
 *	15 are reached by the Point High command in the same write
