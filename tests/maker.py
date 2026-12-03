@@ -4,7 +4,7 @@
     tests/maker.py --izmac PATH/TO/headless [--rom PATH/TO/macplus.rom]
 
 Builds build/maker/TEST.HDA with ./dmake (unless --no-build): the hard disk
-of make hd, with CP/M Disk Maker in place of the Finder so that the Mac
+of make hddiskmaker, with CP/M Disk Maker in place of the Finder so that the Mac
 starts it.  Boots it, puts a blank 800K floppy in the internal drive, presses
 Return, and waits: the program formats the floppy, writes the CP/M image,
 reads it back and ejects it.  Then the floppy has to be byte for byte

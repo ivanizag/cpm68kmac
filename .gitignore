@@ -2,6 +2,7 @@
 # of it, and all of it can be made again
 /build/
 /cpm68k.dsk
+/cpm68kdiskmaker.hda
 /cpm68k.hda
 *.tmp
 *.new

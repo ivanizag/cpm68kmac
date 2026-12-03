@@ -225,11 +225,14 @@ $(DISK): $(B)/BOOTTRK.BIN tools/diskdefs $(DISKFILES) $(DISKTEXT) $(B)/SETUP.68K
 	mv $@.tmp $@
 	cd tools && cpmls -f mac800 ../$@
 
-# A hard disk for a BlueSCSI (make hd): System 6.0.8, downloaded, and CP/M
-# Disk Maker (src/maker/maker.s), a Mac application that writes the boot
-# disk to a floppy.  See tools/mkapp.py and tools/mkhd.py.
+# A hard disk for a BlueSCSI (make hddiskmaker): System 6.0.8, downloaded,
+# and CP/M Disk Maker (src/maker/maker.s), a Mac application that writes the
+# boot disk to a floppy.  See tools/mkapp.py and tools/mkhd.py.
+# make cpmhd: a disk with only CP/M on it, two 16M partitions, the first
+# with the files of the boot disk.  See tools/cpmhd.py.
 MK = build/maker
-HD = cpm68k.hda
+HD = cpm68kdiskmaker.hda
+CPMHD = cpm68k.hda
 
 $(MK)/MAKER.O: src/maker/maker.s $(B)/.tools
 	mkdir -p $(MK)
@@ -244,11 +247,19 @@ $(MK)/MAKER.BIN: tools/mkapp.py $(MK)/MAKER.O $(DISK)
 $(HD): tools/mkhd.py $(MK)/MAKER.BIN
 	python3 tools/mkhd.py $(MK)/MAKER.BIN $@
 
+$(CPMHD): tools/cpmhd.py $(DISK)
+	rm -f $@.tmp
+	python3 tools/cpmhd.py new $@.tmp 16 16
+	python3 tools/cpmhd.py fill $@.tmp 0 --from $(DISK)
+	mv $@.tmp $@
+
 # the same with CP/M Disk Maker as the Finder, which the Mac then starts
 $(MK)/TEST.HDA: tools/mkhd.py $(MK)/MAKER.BIN
 	python3 tools/mkhd.py --test $(MK)/MAKER.BIN $@
 
-hd: $(HD)
+hddiskmaker: $(HD)
+
+cpmhd: $(CPMHD)
 
 # The test suite: TESTS.68K on a copy of the system disk.  tests/run.py
 # runs it in izmac; see tests/README.md.
@@ -277,7 +288,17 @@ $(TESTDISK): $(DISK) $(B)/TESTS.68K
 	cd tools && cpmcp -f mac800 ../$@.tmp ../$(B)/TESTS.68K 0:TESTS.68K
 	mv $@.tmp $@
 
-testdisk: $(TESTDISK)
+# and a SCSI disk with three CP/M partitions, for C: to E:
+TESTHD = build/tests.hda
+
+$(TESTHD): tools/cpmhd.py
+	rm -f $@.tmp
+	python3 tools/cpmhd.py new $@.tmp 2 1 17
+	printf 'CP/M on a SCSI disk\r\n\032' > $(B)/HDTEST.TXT
+	python3 tools/cpmhd.py fill $@.tmp 0 $(B)/HDTEST.TXT
+	mv $@.tmp $@
+
+testdisk: $(TESTDISK) $(TESTHD)
 
 # Building CP/M under CP/M: A: boots and holds DRI's C compiler, assembler
 # and linker (the .REL files under .68K names, which the CCP finds and the
@@ -314,9 +335,9 @@ $(SELFB): $(SELFSRC) $(SELFDATA) $(B)/BOOTTRK.BIN
 selfdisks: $(SELFA) $(SELFB)
 
 clean:
-	rm -rf build/sys $(ME) $(TE) $(MK) $(DISK) $(HD) $(TESTDISK) $(SELFA) $(SELFB)
+	rm -rf build/sys $(ME) $(TE) $(MK) $(DISK) $(HD) $(CPMHD) $(TESTDISK) $(TESTHD) $(SELFA) $(SELFB)
 
-.PHONY: all clean hd testdisk selfdisks FORCE
+.PHONY: all clean hddiskmaker cpmhd testdisk selfdisks FORCE
 # a target whose recipe fails is removed, so that a half-made file (LO68
 # writes its output even when symbols are missing) is not taken as done
 .DELETE_ON_ERROR:

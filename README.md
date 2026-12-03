@@ -76,6 +76,9 @@ driver. `cbios` at the end of `bios.c` dispatches every BIOS function:
   tracks and writes back only the 512-byte blocks that changed. Directory
   writes go to the disk at once; the rest go when the track leaves the
   cache, on FLUSH, or on a warm boot.
+- **SCSI disks** go through the ROM's SCSI Manager (`_SCSIDispatch`), with
+  plain READ and WRITE commands: when CP/M starts from a floppy, no SCSI
+  driver has been loaded to use. The same track cache sits in front.
 - **Serial ports** (LIST, PUNCH, READER, LISTST) are new code. The ROM's
   serial drivers are in the System file, so the BIOS programs the Z8530
   SCC itself and polls it: the printer port for LIST, the modem port for
@@ -105,6 +108,18 @@ The first 8 tracks (64K) are reserved: the Mac boot blocks and `CPM.SYS`.
 The rest is a normal CP/M file system. [tools/diskdefs](tools/diskdefs)
 describes the same format to cpmtools, which the build uses to make the
 disk image and copy the programs onto it.
+
+On SCSI disks, CP/M lives in partitions of type `CPM68K` in the disk's
+Apple partition map, so it can share a disk with a Mac volume. At the cold
+boot the BIOS asks every SCSI ID but the Mac's own (7) whether it is a disk,
+reads its partition map, and makes every `CPM68K` partition a drive: C:, D:
+and on, in the order of the IDs and of the map, up to H:. Nothing else on
+the bus gets a letter, and the boot screen lists what it found. The size of
+the partition sets its format: 4K blocks up to 16M, 8K up to 32M, 16K up to
+64M (a bigger partition has only its first 64M used), with 1024 directory
+entries, no reserved tracks and no directory checksums.
+[tools/cpmhd.py](tools/cpmhd.py) makes such partitions and copies files
+into them.
 
 ### Settings
 
@@ -189,13 +204,13 @@ System resource fork, or a MacBinary file. See `tools/mkmacfont.py`.
 ### A hard disk for a BlueSCSI
 
 Without a way to write a floppy from a PC, the Mac can make its own CP/M
-floppy. `./dmake hd` builds `cpm68k.hda`, a 20MB hard disk image for a
-BlueSCSI or another SCSI disk emulator. It starts the Mac in System 6.0.8,
-and has CP/M Disk Maker on it: a small Mac application that writes the
-CP/M boot disk on a floppy.
+floppy. `./dmake hddiskmaker` builds `cpm68kdiskmaker.hda`, a 20MB hard
+disk image for a BlueSCSI or another SCSI disk emulator. It starts the Mac
+in System 6.0.8, and has CP/M Disk Maker on it: a small Mac application
+that writes the CP/M boot disk on a floppy.
 
-1. Copy `cpm68k.hda` to the BlueSCSI's SD card, named for the SCSI ID it
-   should have, for example `HD00_512.hda`.
+1. Copy `cpm68kdiskmaker.hda` to the BlueSCSI's SD card, named for the
+   SCSI ID it should have, for example `HD00_512.hda`.
 2. Start the Mac from it and open CP/M Disk Maker, on the CP/M Maker disk.
 3. Insert an 800K floppy (everything on it is erased) and press Return. The
    program formats it, writes CP/M, reads it back to check it and ejects
@@ -203,17 +218,27 @@ CP/M boot disk on a floppy.
 4. Restart with the floppy in the internal drive.
 
 The CP/M on the hard disk is the `cpm68k.dsk` of the same build, with the
-same options (`./dmake hd LAYOUT=ES` and so on).
+same options (`./dmake hddiskmaker LAYOUT=ES` and so on).
 
 System 6.0.8 and Apple's SCSI driver are not part of this project: the
-first `./dmake hd` downloads them, from the test images of the izmac
+first `./dmake hddiskmaker` downloads them, from the test images of the izmac
 emulator at a fixed commit, checks their SHA-256 and keeps them in
 `build/cache`. See `tools/mkhd.py`.
+
+### A CP/M hard disk
+
+`./dmake cpmhd` builds `cpm68k.hda`, a disk with only CP/M on it: two
+16M partitions, C: and D: when CP/M runs, the first with the files of the
+boot disk. Copy it to the BlueSCSI's SD card as for the disk above, on its
+own SCSI ID, for example `HD10_512.hda`. CP/M still starts from the floppy.
+Other sizes: `tools/cpmhd.py new DISK 16 32 ...`. cpmtools reads and writes
+the partitions too, as `tools/cpmhd.py` does.
 
 ### Other targets
 
 - `./dmake testdisk` makes `build/tests.dsk`, the system disk with the test
-  suite on it.
+  suite on it, and `build/tests.hda`, a SCSI disk with three CP/M
+  partitions.
 - `./dmake selfdisks` makes `build/self-a.dsk` and `build/self-b.dsk`, for
   building CP/M under CP/M.
 - `tools/getsoft.py` makes disks in `build/soft` with more software
@@ -223,8 +248,8 @@ emulator at a fixed commit, checks their SHA-256 and keeps them in
 
 ## What is supported
 
-**Machine.** A Macintosh Plus with 1MB of memory or more, and its 800K
-floppy drives. CP/M sits at `$E8000`, just under 1MB; the TPA runs from the
+**Machine.** A Macintosh Plus with 1MB of memory or more, its 800K
+floppy drives, and SCSI disks. CP/M sits at `$E8000`, just under 1MB; the TPA runs from the
 top of the Mac system heap up to CP/M, about 900K.
 
 **Disks.** Drives A: and B: are the internal and external 800K floppy
@@ -233,6 +258,10 @@ sectors. Tracks 0-7 hold the Mac boot blocks and CP/M, which leaves 732K
 for files and 128 directory entries. `tools/diskdefs` describes the format
 to cpmtools (`-f mac800`), so you can copy files to and from images with
 `cpmcp` and `cpmls`. 400K disks are not supported.
+
+Drives C: to H: are the `CPM68K` partitions on SCSI disks, up to 64M each
+(see "The disk format" above). CP/M has no folders: each drive has one
+directory, split into user areas 0 to 15 (`USER n`).
 
 **Console.** 80 columns by 24 lines on the 512x342 screen, with the
 ISO 8859-1 character set. It understands BS, TAB, CR, LF, FF and ^Z
@@ -262,8 +291,9 @@ bit. LIST goes to the printer port, with handshake; PUNCH and READER use the
 modem port. In PIP the punch is `AXO:` and the reader `AXI:`.
 
 **BIOS.** All CP/M-68K 1.3 BIOS functions, plus functions 50 to 52 of our
-own: the settings for `SETUP`, eject, and whether a drive has a disk. The test suite calls every BIOS and BDOS function
-and checks the results.
+own: the settings for `SETUP`, eject, and whether a drive has a disk. The
+test suite calls every BIOS and BDOS function and checks the results, on
+the floppy and on SCSI drives.
 
 **On the boot disk:**
 
@@ -318,6 +348,7 @@ project. The first run downloads it and keeps it in
 - `src/bios`: the BIOS, `bios.c` (Alcyon C) and `biosa.s` (AS68), and the
   default font.
 - `src/setup`: `SETUP`.
+- `src/eject`: `EJECT`.
 - `src/te`: our adaptation of TE to this console and to Alcyon C.
 - `src/maker`: CP/M Disk Maker, the Mac application of the hard disk (AS68).
 - `tools`: Python scripts that make the boot tracks, the fonts and the
