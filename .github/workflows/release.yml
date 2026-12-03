@@ -1,0 +1,48 @@
+name: release
+
+# Pushing a version tag (v1.0, v1.2.3...) builds the disk images and puts
+# them in a draft release named after the tag, to be checked and published
+# by hand from the Releases page:
+#   cpm68k.dsk           the CP/M-68K boot floppy
+#   cpm68k.hda           a hard disk with only CP/M, bootable
+#   cpm68ksoft.hda       the software disk, bootable
+#   cpm68kdiskmaker.hda  System 6.0.8 and CP/M Disk Maker, for a BlueSCSI
+# The keyboard layout is the Makefile's default.
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      # What the hard disks download (System 6.0.8, the software of the
+      # software disk) is checked against its SHA-256 by the scripts; the
+      # cache only saves fetching it again
+      - name: Restore the downloads
+        uses: actions/cache@v4
+        with:
+          path: |
+            build/cache
+            build/soft/cache
+          key: release-downloads-${{ hashFiles('tools/mkhd.py', 'tools/getsoft.py', 'tools/mksoft.py') }}
+          restore-keys: release-downloads-
+
+      - name: Build the disk images
+        run: ./dmake cpm68k.dsk cpmhd softhd hddiskmaker
+
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag \
+            --title "$GITHUB_REF_NAME" --generate-notes \
+            cpm68k.dsk cpm68k.hda cpm68ksoft.hda cpm68kdiskmaker.hda
