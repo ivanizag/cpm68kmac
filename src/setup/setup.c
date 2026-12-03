@@ -3,8 +3,11 @@
 /*                                                                      */
 /*      An interactive menu to choose the keyboard layout and the       */
 /*      background, which take effect at once, then to save them on     */
-/*      the boot tracks of drive A, keep them until the next boot, or   */
-/*      go back to what there was.                                      */
+/*      the disk CP/M started from, keep them until the next boot, or   */
+/*      go back to what there was.  The settings go into the copy of    */
+/*      CP/M on its boot tracks: on a floppy the first tracks of A:,    */
+/*      on a SCSI disk its CPMBOOT partition, which BIOS functions 53   */
+/*      and 54 (ours) read and write.                                   */
 /*                                                                      */
 /*      BIOS function 50 (ours) gives the address of where CP/M starts  */
 /*      (a long), followed by the settings block as it is kept in the   */
@@ -121,7 +124,9 @@ menu()
         pstr("  B  Background        ");
         pstr(cfg[VIDEO] & 1 ? "black" : "white");
         pstr("\r\n\r\n");
-        pstr("  S  Save on the disk in A: and use\r\n");
+        pstr(bios(53L, 0L, (LONG)secbuf) == -1L ?
+            "  S  Save on the disk in A: and use\r\n" :
+            "  S  Save on the hard disk CP/M started from, and use\r\n");
         pstr("  U  Use until the next boot\r\n");
         pstr("  Q  Quit, leaving the settings as they were\r\n\r\n");
         pstr("Choice? ");
@@ -164,6 +169,17 @@ WORD save()
 
         off = BOOTBLK + ((LONG)set - sysbase);
         end = off + SETSZ;
+        if (bios(53L, off >> 7, (LONG)secbuf) != -1L) {  /* a SCSI disk */
+                for (s = off & ~127L; s < end; s += 128) {
+                        if (bios(53L, s >> 7, (LONG)secbuf)) return 0;
+                        for (j = 0; j < 128; j++) {
+                                a = s + j;
+                                if (a >= off && a < end) secbuf[j] = set[a - off];
+                        }
+                        if (bios(54L, s >> 7, (LONG)secbuf)) return 0;
+                }
+                return 1;
+        }
         if (bios(9L, 0L, 0L) == 0L) return 0;           /* SELDSK A: */
         for (s = off & ~127L; s < end; s += 128) {
                 bios(10L, s >> 13, 0L);                 /* SETTRK */
@@ -210,7 +226,7 @@ main()
                         break;
                 case 'S':
                         pstr("S\r\n");
-                        pstr(save() ? "Saved on A:\r\n" :
+                        pstr(save() ? "Saved\r\n" :
                             "Disk error: NOT saved, in use until the next boot\r\n");
                         return;
                 case 'U':

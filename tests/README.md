@@ -107,6 +107,10 @@ It takes about 10 seconds. The files of the run are in `build/selfhost`.
   The CCP writes the current drive, counting A: as 1, in the FCBs that have
   no drive. CP/M-68K command tails have no space in front, as CP/M-80 ones
   do.
+- Programs that look for their files on A: stop at a disk error when CP/M
+  started from a SCSI disk and A: has no floppy. MicroEMACS for the Atari
+  ST (EM) did: it searches the current drive, then A:. mksoft.py patches A:
+  out of its list.
 - AS68 reads `0:as68symb.dat`, from user area 0. In any other area it
   needs `-s d:`.
 - AS68 takes the labels `r1` to `r15` for registers, and assembles the
@@ -141,8 +145,9 @@ The files of the run are in `build/makerrun`.
 tests/softhd.py --izmac PATH/TO/headless [--make] [CASE...]
 ```
 
-This checks `cpm68ksoft.hda` (`make softhd`). Each case boots the boot floppy
-with the software disk on the SCSI bus, types a command, and reads the
+This checks `cpm68ksoft.hda` (`make softhd`). Each case starts the Mac from
+the software disk alone, with no floppy, which also checks that the disk is
+bootable (`src/hdboot`). It then types a command, and reads the
 screen back as text with [screen.py](screen.py). screen.py matches each
 6x14 cell against the glyphs of `src/bios/font.s`. The case passes if the
 text it expects is on the screen. The cases run in parallel, one izmac

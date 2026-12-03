@@ -575,6 +575,8 @@ tbios()
         v("bios50 settings: version", (LONG)*(WORD *)(cfg + 4), 1L);
         v("bios52 there is a disk in A:", BI(52, 0, 0), 1L);
         v("bios52 there is none in B:", BI(52, 1, 0), 0L);
+        v("bios53 started from a floppy: no SCSI boot area", BI(53, 0, 0), -1L);
+        v("bios54 nor to write", BI(54, 0, 0), -1L);
         v("bios52 nor in F:, which does not exist", BI(52, 5, 0), 0L);
         t("bios51 eject F:, which does not exist, fails", BI(51, 5, 0) != 0L);
         BI(51, 1, 0);
