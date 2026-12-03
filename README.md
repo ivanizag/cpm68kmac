@@ -59,7 +59,7 @@ driver. `cbios` at the end of `bios.c` dispatches every BIOS function:
 - **Console output** (CONOUT) is new code. The screen is drawn directly in
   the Mac's frame buffer, 80x24 cells of 6x13 or 6x11 pixels (with Monaco),
   centred on the 512x342 screen. The BIOS understands a subset of the VT52
-  escapes. The font is a table assembled into the BIOS:
+  escapes, and the Heath H19's additions to them. The font is a table assembled into the BIOS:
   [src/bios/font.s](src/bios/font.s), made from the X11 font by
   [tools/mkfont.py](tools/mkfont.py), or from Monaco by
   [tools/mkmacfont.py](tools/mkmacfont.py).
@@ -234,6 +234,43 @@ own SCSI ID, for example `HD10_512.hda`. CP/M still starts from the floppy.
 Other sizes: `tools/cpmhd.py new DISK 16 32 ...`. cpmtools reads and writes
 the partitions too, as `tools/cpmhd.py` does.
 
+### A software disk
+
+`./dmake softhd` builds `cpm68ksoft.hda`, a 72MB disk with six CP/M
+partitions full of software from the internet. The repository has only the
+script that makes it, [tools/mksoft.py](tools/mksoft.py): the programs are
+downloaded into `build/soft/cache` and checked against the SHA-256 they had
+when the script was written. Whatever their licenses, they are not part of
+this project and go to no one but you. Put it on the SCSI bus as the disk
+above, and start CP/M from its floppy:
+
+- C: SYSTEM. The programs of the boot disk, DRI's other utilities, Kermit and
+  COM. DRI's nine distribution disks as they came, in user areas 1 to 9. The
+  sources of the BIOS, with the compiler and `MAKE.SUB`, in user area 10:
+  `SUBMIT MAKE` there rebuilds `CPM.SYS`, byte for byte the same.
+- D: EDITORS. ED, MicroEMACS (ME and EM) and TE.
+- E: LANGUAGES. For the 68000, one in each user area: Alcyon C with examples,
+  CBASIC, Pascal/MT+, SVS FORTRAN-77, SVS Pascal and EhBASIC.
+- F: LANGUAGES-80. CP/M-80 languages under COM: MBASIC, ALGOL-M, C/80 and
+  muLISP.
+- G: APPLICATIONS. WordStar 3.0, installed for this console, and dBASE II.
+- H: GAMES. Zork I, II and III, Enchanter, Adventure, Wumpus, Star Trek,
+  Othello and more, and the BASIC games of Creative Computing.
+
+Each drive and user area has a `README.TXT`, which says what is there, and
+a `SOURCES.TXT`, which says where each file came from. It gives the site
+and archive with the SHA-256 of the download, the authors, the file's path
+in the archive or in DRI's distribution, and what was changed, if anything.
+mksoft.py makes it from what it actually put on the drive. CP/M looks for
+a program only
+on the current drive, so `C:STAT` runs STAT from another drive. CP/M-80
+programs run under COM, an 8080 emulator. Each has a small program with the
+same name that starts it ([src/run80/run80.s](src/run80/run80.s)), so `ZORK1`
+runs `COM ZORK1`. COM emulates the 8080 but not the Z80, so Z80 programs
+are not included. Some 8080 programs did not run either, and are not on the
+disk: JRT Pascal, NEVADA EDIT, F83 Forth (which is linked for low memory),
+BASCOM and BDS C.
+
 ### Other targets
 
 - `./dmake testdisk` makes `build/tests.dsk`, the system disk with the test
@@ -244,7 +281,7 @@ the partitions too, as `tools/cpmhd.py` does.
 - `tools/getsoft.py` makes disks in `build/soft` with more software
   downloaded from the internet: Kermit, a CP/M-80 emulator, CBASIC,
   Pascal/MT+, SVS FORTRAN-77 and Pascal, and DRI's C compiler (see the
-  script).
+  script). The software disk above has all of them, and more.
 
 ## What is supported
 
@@ -269,12 +306,21 @@ ISO 8859-1 character set. It understands BS, TAB, CR, LF, FF and ^Z
 
 - ESC A, B, C, D: cursor up, down, right, left.
 - ESC H: cursor home.
+- ESC I: cursor up, scrolling down on the top line.
 - ESC E: clear the screen.
 - ESC J: clear to the end of the screen.
 - ESC K: clear to the end of the line.
 - ESC Y row col: move the cursor (row and column plus 32).
 
-There is no reverse video.
+It also understands those the Heath H19 adds to them, so programs installed
+for the H19 (or Zenith Z19) work:
+
+- ESC L, M: insert and delete a line.
+- ESC l: clear the line. ESC o: clear the line up to the cursor. ESC b:
+  clear the screen up to the cursor.
+- ESC p, q: reverse video on and off.
+- ESC j, k: save the cursor position, and go back to it.
+- ESC x, y and a character: modes, ignored.
 
 **Keyboard.** The Plus keyboard with its keypad and arrows, in five layouts:
 US, British, German, French and Spanish. The international layouts have
@@ -329,11 +375,14 @@ its headless frontend:
 tests/run.py --izmac PATH/TO/headless
 tests/selfhost.py --izmac PATH/TO/headless
 tests/maker.py --izmac PATH/TO/headless
+tests/softhd.py --izmac PATH/TO/headless [--make]
 ```
 
 `tests/maker.py` checks CP/M Disk Maker: it writes a blank floppy in izmac
 and compares it with `cpm68k.dsk`. It needs the `-insert` option of izmac's
-headless frontend.
+headless frontend. `tests/softhd.py` runs programs from each drive of the
+software disk and reads what they write back from the screen. With
+`--make`, it also rebuilds CP/M on C: and compares the result.
 
 They also need a Macintosh Plus ROM, which is Apple's and not part of this
 project. The first run downloads it and keeps it in
@@ -349,6 +398,7 @@ project. The first run downloads it and keeps it in
   default font.
 - `src/setup`: `SETUP`.
 - `src/eject`: `EJECT`.
+- `src/run80`: the launcher of the CP/M-80 programs of the software disk.
 - `src/te`: our adaptation of TE to this console and to Alcyon C.
 - `src/maker`: CP/M Disk Maker, the Mac application of the hard disk (AS68).
 - `tools`: Python scripts that make the boot tracks, the fonts and the

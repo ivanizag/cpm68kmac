@@ -51,7 +51,9 @@ WORD iobyte;
 
 /************************************************************************/
 /*      Console: 80x24 cells 6 pixels wide, centred on the 512x342      */
-/*      screen, with a subset of VT52 escapes.                          */
+/*      screen, with the VT52 escapes and some of the Heath H19's: the  */
+/*      terminal CP/M-80 programs know best, for those that run under   */
+/*      COM.                                                            */
 /************************************************************************/
 
 #define COLS    80
@@ -68,6 +70,8 @@ BYTE    *scrn;          /* top left of the text area */
 WORD    crow, ccol;     /* cursor */
 WORD    escst;          /* escape sequence state */
 WORD    escrow;
+WORD    rvs;            /* reverse video: 0x3f, or 0 */
+WORD    srow, scol;     /* the cursor ESC j saved */
 LONG    fill;           /* the background: 0 white, -1 black */
 
 /* address of the long holding pixel column x on screen line y */
@@ -95,11 +99,11 @@ WORD c, row, col;
         p = celladr(x, row * CH);
         for (i = 0; i < FH; i++) {
                 *p = (*p & mask) |
-                    (((LONG)((*g++ >> 2) & 0x3f) << sh) ^ (fill & ~mask));
+                    ((((LONG)(((*g++ >> 2) & 0x3f) ^ rvs) << sh) ^ fill) & ~mask);
                 p += RB / 4;
         }
         for (; i < CH; i++) {   /* the spacing lines */
-                *p = (*p & mask) | (fill & ~mask);
+                *p = (*p & mask) | ((((LONG)rvs << sh) ^ fill) & ~mask);
                 p += RB / 4;
         }
 }
@@ -157,11 +161,57 @@ corners()
         }
 }
 
+/* erase columns [from, to) of the cursor row, never in reverse */
+clrcols(from, to)
+WORD from, to;
+{
+        REG WORD c, r;
+
+        r = rvs;
+        rvs = 0;
+        for (c = from; c < to; c++) drawch(' ', crow, c);
+        rvs = r;
+}
+
 clreol()
 {
-        REG WORD c;
+        clrcols(ccol, COLS);
+}
 
-        for (c = ccol; c < COLS; c++) drawch(' ', crow, c);
+/* move n text rows from row src to row dst, either way */
+movrows(dst, src, n)
+WORD dst, src, n;
+{
+        REG LONG *p, *q;
+        REG LONG k;
+
+        if (n <= 0) return;
+        k = (LONG)n * (CH * RB / 4);
+        if (dst < src) {
+                p = (LONG *)(scrn + (LONG)dst * CH * RB);
+                q = (LONG *)(scrn + (LONG)src * CH * RB);
+                while (k-- > 0) *p++ = *q++;
+        } else {
+                p = (LONG *)(scrn + (LONG)(dst + n) * CH * RB);
+                q = (LONG *)(scrn + (LONG)(src + n) * CH * RB);
+                while (k-- > 0) *--p = *--q;
+        }
+}
+
+/* ESC L: a blank line at the cursor row, the rest down */
+insline()
+{
+        movrows(crow + 1, crow, ROWS - 1 - crow);
+        clrrows(crow, crow + 1);
+        ccol = 0;
+}
+
+/* ESC M: the cursor row out, the rest up */
+delline()
+{
+        movrows(crow, crow + 1, ROWS - 1 - crow);
+        clrrows(ROWS - 1, ROWS);
+        ccol = 0;
 }
 
 scroll()
@@ -211,7 +261,30 @@ REG WORD c;
                 case 'J': clreol(); clrrows(crow + 1, ROWS); break;
                 case 'K': clreol(); break;
                 case 'Y': escst = 2; break;
+                case 'I':                       /* reverse line feed */
+                        if (crow > 0) crow--;
+                        else { movrows(1, 0, ROWS - 1); clrrows(0, 1); }
+                        break;
+                /* the Heath H19's */
+                case 'L': insline(); break;
+                case 'M': delline(); break;
+                case 'l': clrcols(0, COLS); break;     /* erase the line */
+                case 'o': clrcols(0, ccol + 1); break; /* to the cursor */
+                case 'b':                       /* the screen to the cursor */
+                        clrrows(0, crow);
+                        clrcols(0, ccol + 1);
+                        break;
+                case 'p': rvs = 0x3f; break;    /* reverse video */
+                case 'q': rvs = 0; break;
+                case 'j': srow = crow; scol = ccol; break;
+                case 'k': crow = srow; ccol = scol; break;
+                case 'x':                       /* modes: one more */
+                case 'y': escst = 4; break;     /* character, ignored */
                 }
+                return;
+        }
+        if (escst == 4) {
+                escst = 0;
                 return;
         }
         if (escst == 2) {                       /* ESC Y row */

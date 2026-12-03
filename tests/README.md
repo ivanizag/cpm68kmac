@@ -101,6 +101,16 @@ It takes about 10 seconds. The files of the run are in `build/selfhost`.
   The self-hosting build found this on drive B.
 - The CCP fills the default FCB of a chained command (BDOS 47) but leaves its
   command tail empty. The run reports this as a `NOTE` line.
+- A chained command (BDOS 47) also runs in user area 0, whatever area the
+  chain came from. RUN80, the launcher of the software disk, loads COM with
+  BDOS 59 itself and gives it the base page the CCP would have given it.
+  The CCP writes the current drive, counting A: as 1, in the FCBs that have
+  no drive. CP/M-68K command tails have no space in front, as CP/M-80 ones
+  do.
+- AS68 reads `0:as68symb.dat`, from user area 0. In any other area it
+  needs `-s d:`.
+- AS68 takes the labels `r1` to `r15` for registers, and assembles the
+  branches to them without saying so.
 - Alcyon C: `*(WORD *)&array[k]` reads one byte. K&R C passes a WORD where
   a LONG parameter is expected without converting it, so every value given
   to `v()` is cast to LONG.
@@ -124,3 +134,22 @@ writes the CP/M boot disk on a floppy.
   for byte.
 
 The files of the run are in `build/makerrun`.
+
+## The software disk
+
+```
+tests/softhd.py --izmac PATH/TO/headless [--make] [CASE...]
+```
+
+This checks `cpm68ksoft.hda` (`make softhd`). Each case boots the boot floppy
+with the software disk on the SCSI bus, types a command, and reads the
+screen back as text with [screen.py](screen.py). screen.py matches each
+6x14 cell against the glyphs of `src/bios/font.s`. The case passes if the
+text it expects is on the screen. The cases run in parallel, one izmac
+each, and leave their screens in `build/softrun/NAME`.
+
+They compile and run a program with each compiler. They also start each
+game, and save a file from WordStar and type it back. `--make` also runs
+`SUBMIT MAKE` in user area 10 of C:, which takes about five emulated
+minutes. It then compares the `CPM.SYS` it made with the build's, reading
+the partition with cpmtools in the build container.
