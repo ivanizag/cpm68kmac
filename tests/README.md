@@ -139,6 +139,22 @@ writes the CP/M boot disk on a floppy.
 
 The files of the run are in `build/makerrun`.
 
+## The 400K disk
+
+```
+tests/disk400.py --izmac PATH/TO/headless [CASE...]
+```
+
+This checks `cpm68k400.dsk` (`make disk400`) on the models of izmac 1.6:
+the 128K, the 512K and the Plus. Each case starts the model from a copy of
+the disk, types commands and reads the screen back with
+[screen.py](screen.py), as the software disk's test below does. On the 128K
+it lists the disk, copies a file with PIP and runs the copy, writes a file
+with ED and dumps it, and saves a setting with SETUP and starts again to
+see it. The ROMs of the 128K and the 512K are downloaded and kept as the
+Plus's is ([macrom.py](macrom.py)). The cases leave their screens in
+`build/disk400run/NAME`.
+
 ## The software disk
 
 ```

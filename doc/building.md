@@ -95,6 +95,16 @@ the partitions too, as `tools/cpmhd.py` does.
 partitions of software downloaded from the internet: see
 [The software disk](software-disk.md).
 
+### The 400K disk
+
+`./dmake disk400` builds `cpm68k400.dsk`, a 400K floppy for the Macintosh
+128K and 512K: it is `make SMALL=1 cpm68k400.dsk`, built in `build/sys400`.
+`bios.c` is compiled with `-DSMALL`: no SCSI, one track buffer, the 400K
+disk format, and the event queue set up by hand on the 64K ROM. CP/M is
+relocated to end at `$1A700`, where the screen of a 128K starts, wherever
+its size puts its start (`tools/dri.py base`). The options above apply to
+it too.
+
 ### Other targets
 
 - `./dmake testdisk` makes `build/tests.dsk`, the system disk with the test
@@ -117,6 +127,7 @@ tests/run.py --izmac PATH/TO/headless
 tests/selfhost.py --izmac PATH/TO/headless
 tests/maker.py --izmac PATH/TO/headless
 tests/softhd.py --izmac PATH/TO/headless [--make]
+tests/disk400.py --izmac PATH/TO/headless
 ```
 
 `tests/maker.py` checks CP/M Disk Maker: it writes a blank floppy in izmac
@@ -124,9 +135,12 @@ and compares it with `cpm68k.dsk`. It needs the `-insert` option of izmac's
 headless frontend. `tests/softhd.py` runs programs from each drive of the
 software disk and reads what they write back from the screen. With
 `--make`, it also rebuilds CP/M on C: and compares the result.
+`tests/disk400.py` starts the 400K disk on izmac's 128K, 512K and Plus, and
+needs izmac 1.6 or later.
 
 They also need a Macintosh Plus ROM, which is Apple's and not part of this
 project. The first run downloads it and keeps it in
 `~/.cache/cpm68mac/macplus.rom`; `--rom PATH` uses another file.
+`tests/disk400.py` also downloads the ROMs of the 128K and the 512K there.
 
 [tests/README.md](../tests/README.md) explains how they work.

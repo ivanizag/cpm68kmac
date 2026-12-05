@@ -4,6 +4,7 @@ name: release
 # them in a draft release named after the tag, to be checked and published
 # by hand from the Releases page:
 #   cpm68k.dsk           the CP/M-68K boot floppy
+#   cpm68k400.dsk        a 400K boot floppy, for the Macintosh 128K and 512K
 #   cpm68k.hda           a hard disk with only CP/M, bootable
 #   cpm68ksoft.hda       the software disk, bootable
 #   cpm68kdiskmaker.hda  System 6.0.8 and CP/M Disk Maker, for a BlueSCSI
@@ -39,7 +40,7 @@ jobs:
           restore-keys: release-downloads-
 
       - name: Build the disk images
-        run: ./dmake FONT=monaco VERSION="$GITHUB_REF_NAME" cpm68k.dsk cpmhd softhd hddiskmaker
+        run: ./dmake FONT=monaco VERSION="$GITHUB_REF_NAME" cpm68k.dsk disk400 cpmhd softhd hddiskmaker
 
       - name: Create the draft release
         env:
@@ -47,4 +48,4 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" --draft --verify-tag \
             --title "$GITHUB_REF_NAME" --generate-notes \
-            cpm68k.dsk cpm68k.hda cpm68ksoft.hda cpm68kdiskmaker.hda
+            cpm68k.dsk cpm68k400.dsk cpm68k.hda cpm68ksoft.hda cpm68kdiskmaker.hda

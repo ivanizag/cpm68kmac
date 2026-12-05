@@ -476,7 +476,13 @@ LONG cfginfo()
 /************************************************************************/
 
 #define NFLOP   2       /* floppy drives */
+#ifdef SMALL
+/* the 400K build (SMALL), for the Macintosh 128K and 512K: 400K disks,
+   no SCSI port, and CP/M just under the screen of a 128K */
+#define NHD     0
+#else
 #define NHD     6       /* SCSI drives at most, C: to H: */
+#endif
 #define NDSK    (NFLOP + NHD)
 #define SONY    (-5)    /* .Sony driver refnum */
 #define TRKSHFT 13      /* 8192 bytes per track */
@@ -506,15 +512,20 @@ struct dph {
 };
 
 /*                         spt bsh blm exm  -  dsm  drm  al0  al1 cks off */
-struct dpb dpb800 =     {  64,  4, 15,  0,  0, 367, 127, 0xc0,  0, 32,  8 };
+#ifdef SMALL
+/* 400K: 800 blocks, 50 tracks, 0-4 for the boot blocks and CP/M */
+struct dpb dpbfl =      {  64,  4, 15,  1,  0, 179,  63, 0x80,  0, 16,  5 };
+#else
+struct dpb dpbfl =      {  64,  4, 15,  0,  0, 367, 127, 0xc0,  0, 32,  8 };
+#endif
 
 BYTE    dirbuf[128];
 BYTE    csv0[32], csv1[32];
 BYTE    alv0[48], alv1[48];
 
 struct dph dphtab[NDSK] = {
-        { 0L, {0, 0, 0}, dirbuf, &dpb800, csv0, alv0 },
-        { 0L, {0, 0, 0}, dirbuf, &dpb800, csv1, alv1 },
+        { 0L, {0, 0, 0}, dirbuf, &dpbfl, csv0, alv0 },
+        { 0L, {0, 0, 0}, dirbuf, &dpbfl, csv1, alv1 },
 };
 WORD    ndsk = NFLOP;   /* the drives there are, with the SCSI ones */
 WORD    bootid = -1;    /* the SCSI disk CP/M started from, -1 a floppy */
@@ -525,7 +536,11 @@ WORD    setdsk, settrk, setsec;
 BYTE    *setdma;
 
 /* track buffers, the least recently used one is reused */
+#ifdef SMALL
+#define NBUF    1
+#else
 #define NBUF    4
+#endif
 BYTE    trkbuf[NBUF][8192];
 WORD    tbval[NBUF], tbdsk[NBUF], tbtrk[NBUF];
 WORD    tbdirty[NBUF];  /* one bit per dirty 512-byte block */
@@ -567,8 +582,10 @@ dskxfer(dsk, trk, blk, n, buf, wr)
 WORD dsk, trk, blk, n, wr;
 BYTE *buf;
 {
+#ifndef SMALL
         if (dsk >= NFLOP)
                 return hdxfer(dsk - NFLOP, ((LONG)trk << 4) + blk, n, buf, wr);
+#endif
         clrpb();
         pb.vrefnum = dsk + 1;
         pb.refnum = SONY;
@@ -757,6 +774,7 @@ WORD dsk;
         return 0L;
 }
 
+#ifndef SMALL
 /************************************************************************/
 /*      SCSI disks, through the ROM SCSI Manager.  At the cold boot the */
 /*      BIOS looks at every SCSI id but the Mac's own, 7, and reads the */
@@ -969,6 +987,8 @@ hdscan()
         }
 }
 
+#endif
+
 /* n in decimal */
 printd(n)
 WORD n;
@@ -998,6 +1018,34 @@ LONG vval;
 
 /************************************************************************/
 
+#ifdef SMALL
+/* The 64K ROM of the 128K and the 512K has no InitEvents (its trap
+   number is a QuickDraw one there): Apple's boot blocks of 1984 made the
+   event queue themselves, and so does this, the same way.  ROM85 tells
+   the ROMs apart: negative on the 64K one. */
+#define ROM85   (*(WORD *)0x28eL)
+#define NEV     30
+WORD    evbuf[NEV * 11];        /* NEV elements of 22 bytes */
+
+initev64()
+{
+        REG WORD i;
+        REG UBYTE k;
+
+        for (i = 0; i < NEV * 11; i++) evbuf[i] = -1;   /* all free */
+        *(WORD *)0x144L = 0xffef;               /* SysEvtMask */
+        *(LONG *)0x146L = (LONG)evbuf;          /* SysEvtBuf */
+        *(WORD *)0x14aL = 0;                    /* EventQueue: flags, */
+        *(LONG *)0x14cL = 0L;                   /* head and tail */
+        *(LONG *)0x150L = 0L;
+        *(WORD *)0x154L = NEV - 1;              /* EvtBufCnt */
+        *(WORD *)0x184L = 0;                    /* KeyLast */
+        k = *(UBYTE *)0x206L;                   /* SPKbd, from PRAM: */
+        *(WORD *)0x18eL = (k >> 2) & 0xfc;      /* KeyThresh */
+        *(WORD *)0x190L = (k & 15) << 1;        /* KeyRepThresh */
+}
+#endif
+
 biosinit()
 {
         LONG lo;
@@ -1014,25 +1062,39 @@ biosinit()
         cfgsys = cpmbase;
         sccinit(PRINTER);
         sccinit(MODEM);
+#ifdef SMALL
+        if (ROM85 < 0) initev64();
+        else
+#endif
         initevs(30L);   /* the Event Manager queue */
         flushev(0x0000ffffL);
         scrn = (BYTE *)(SCRNBASE + YOFF * RB);
         clrscr();
         initdsks();
+#ifdef SMALL
+        prints("CP/M-68K 1.3 for the Macintosh 128K and 512K, cpm68kmac ");
+#else
         prints("CP/M-68K 1.3 for the Macintosh Plus, cpm68kmac ");
+#endif
         prints(version);
         prints("\r\nhttps://github.com/ivanizag/cpm68kmac\r\n");
         prints("Keyboard ");
         for (i = 0; i < 8 && kbd[i]; i++) cons_out(kbd[i]);
         prints(BLACKBG ? ", black background" : ", white background");
         prints(" (SETUP to change)\r\n");
+#ifdef SMALL
+        prints("ESC is Command-[\r\n");
+#else
         prints("ESC is the Clear key of the keypad, or Command-[\r\n");
+#endif
         prints("EJECT, or Command-Shift-1 or 2, ejects a disk\r\n");
         /* started from a SCSI disk, through the driver of src/hdboot,
            whose refnum is -33 - ID, as Apple's; the floppy's is -5 */
+#ifndef SMALL
         r = *(WORD *)0xb34;
         if (r <= -33 && r >= -39) bootid = -33 - r;
         hdscan();
+#endif
 }
 
 /* BIOS 53 and 54: read or write the 128-byte sector sec of the boot
@@ -1047,6 +1109,9 @@ REG BYTE *buf;
         REG WORD i;
         REG LONG blk;
 
+#ifdef SMALL
+        return -1L;
+#else
         if (bootblk < 0L) return -1L;
         blk = bootblk + (sec >> 2);
         p = (BYTE *)&hdblk + ((sec & 3) << 7);
@@ -1056,6 +1121,7 @@ REG BYTE *buf;
                 else buf[i] = p[i];
         if (wr && scsirw(bootid, blk, 1, (BYTE *)&hdblk, 1)) return 1L;
         return 0L;
+#endif
 }
 
 prints(s)

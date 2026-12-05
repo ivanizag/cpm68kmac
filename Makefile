@@ -38,8 +38,38 @@ DISKTEXT = third_party/microemacs/ME.TXT
 ifeq ($(BASIC),1)
 DISKFILES += $(B)/EHBASIC.68K
 endif
+# the disk: its cpmtools format, its size, and the 8K tracks its boot
+# blocks and CP/M take
+DISKFMT  = mac800
+DISKSIZE = 819200
+BOOTTRKS = 8
+# set, CP/M ends at this address instead of starting at CPMBASE
+CPMTOP   =
+BIOSDEFS =
+
+# make disk400, which is make SMALL=1 cpm68k400.dsk: CP/M for the
+# Macintosh 128K and 512K, on a 400K disk.  Its BIOS (bios.c with SMALL)
+# has no SCSI and one track buffer, and CP/M ends where the screen of a
+# 128K starts.  The disk has the programs that fit it, and the 128K.
+ifeq ($(SMALL),1)
+B        = build/sys400
+DISK     = cpm68k400.dsk
+DISKFMT  = mac400
+DISKSIZE = 409600
+BOOTTRKS = 5
+CPMTOP   = 1A700
+BIOSDEFS = -DSMALL
+DISKFILES = $(B)/PIP.REL $(DIST)/DISK1/STAT.REL $(DIST)/DISK1/SD.REL \
+            $(DIST)/DISK1/INIT.REL $(DIST)/DISK1/DDT.REL $(DIST)/DISK1/DDT68000.68K \
+            $(DIST)/DISK3/ED.REL $(DIST)/DISK2/DUMP.REL \
+            $(DIST)/DISK4/MORE.REL $(DIST)/DISK4/FIND.REL
+DISKTEXT =
+endif
 
 all: $(DISK)
+
+disk400:
+	$(MAKE) SMALL=1 cpm68k400.dsk
 
 $(B)/.tools:
 	mkdir -p $(B)
@@ -49,7 +79,7 @@ $(B)/.tools:
 # Alcyon C: preprocess, parse, generate code, assemble
 $(B)/BIOS.O: src/bios/bios.c $(B)/.tools
 	cp $< $(B)/BIOS.C
-	$(M68) CP68.68K BIOS.C BIOS.I
+	$(M68) CP68.68K $(BIOSDEFS) BIOS.C BIOS.I
 	$(M68) C068.68K BIOS.I BIOS.1 BIOS.2 BIOS.3
 	$(M68) C168.68K BIOS.1 BIOS.2 BIOS.S
 	$(M68) AS68.68K -l -u BIOS.S
@@ -163,18 +193,24 @@ $(B)/CPM.SYS: $(B)/BIOSA.O $(B)/BIOS.O $(B)/FONT.O $(B)/KEYS.O $(B)/VERSION.O
 	rm -f $(B)/CPM.REL $@
 	$(M68) LO68.68K -r -ucpm -o CPM.REL CPMLIB BIOSA.O BIOS.O FONT.O KEYS.O VERSION.O CLIB
 	$(M68) NM68.68K CPM.REL > CPM.NM
-	-$(M68) RELOC.REL -b$(CPMBASE) CPM.REL CPM.SYS
+	-base=$(if $(CPMTOP),$$(python3 tools/dri.py base $(B)/CPM.REL $(CPMTOP)),$(CPMBASE)); \
+	  cd $(B) && m68 RELOC.REL -b$$base CPM.REL CPM.SYS
 	test -s $@
 	python3 tools/dri.py info $@
 
 $(B)/BOOTTRK.BIN: tools/mkdisk.py $(B)/BOOT.O $(B)/CPM.SYS
-	python3 tools/mkdisk.py $(B)/BOOT.O $(B)/CPM.SYS $@
+	python3 tools/mkdisk.py $(B)/BOOT.O $(B)/CPM.SYS $@ $(BOOTTRKS)
 
 # what was chosen for the disk, remade on every run but changed only when
 # the choice is, so that changing BASIC remakes the disk
 $(B)/DISKOPTS: FORCE $(B)/.tools
 	echo "BASIC=$(BASIC)" > $@.new
 	cmp -s $@.new $@ && rm $@.new || mv $@.new $@
+
+# PIP for the 400K disk, made to see a TPA that ends below 64K (see
+# tools/hitpa.py)
+$(B)/PIP.REL: $(DIST)/DISK1/PIP.REL tools/hitpa.py $(B)/.tools
+	python3 tools/hitpa.py $< $@
 
 # EhBASIC, changed by tools/ehbasic.py to run here
 $(B)/EHBASIC.S: third_party/ehbasic/ehbasic.s tools/ehbasic.py $(B)/.tools
@@ -254,17 +290,17 @@ $(ME)/ME.68K: $(ME)/MAIN.O $(ME)/ME.LIB $(ME)/BIOS.O
 
 $(DISK): $(B)/BOOTTRK.BIN tools/diskdefs $(DISKFILES) $(DISKTEXT) $(B)/SETUP.68K $(B)/EJECT.68K $(B)/DISKOPTS
 	rm -f $@.tmp
-	cd tools && mkfs.cpm -f mac800 -b ../$(B)/BOOTTRK.BIN ../$@.tmp
+	cd tools && mkfs.cpm -f $(DISKFMT) -b ../$(B)/BOOTTRK.BIN ../$@.tmp
 	for f in $(DISKFILES) $(B)/SETUP.68K $(B)/EJECT.68K; do \
 	  n=$$(basename $$f .REL); n=$${n%.68K}.68K; \
-	  (cd tools && cpmcp -f mac800 ../$@.tmp ../$$f 0:$$n) || exit 1; \
+	  (cd tools && cpmcp -f $(DISKFMT) ../$@.tmp ../$$f 0:$$n) || exit 1; \
 	done
 	for f in $(DISKTEXT); do \
-	  (cd tools && cpmcp -f mac800 ../$@.tmp ../$$f 0:$$(basename $$f)) || exit 1; \
+	  (cd tools && cpmcp -f $(DISKFMT) ../$@.tmp ../$$f 0:$$(basename $$f)) || exit 1; \
 	done
-	truncate -s 819200 $@.tmp
+	truncate -s $(DISKSIZE) $@.tmp
 	mv $@.tmp $@
-	cd tools && cpmls -f mac800 ../$@
+	cd tools && cpmls -f $(DISKFMT) ../$@
 
 # A hard disk for a BlueSCSI (make hddiskmaker): System 6.0.8, downloaded,
 # and CP/M Disk Maker (src/maker/maker.s), a Mac application that writes the
@@ -387,9 +423,9 @@ $(SELFB): $(SELFSRC) $(SELFDATA) $(B)/BOOTTRK.BIN
 selfdisks: $(SELFA) $(SELFB)
 
 clean:
-	rm -rf build/sys build/font $(ME) $(TE) $(MK) $(DISK) $(HD) $(CPMHD) $(SOFTHD) $(TESTDISK) $(TESTHD) $(SELFA) $(SELFB)
+	rm -rf build/sys build/sys400 build/font cpm68k400.dsk $(ME) $(TE) $(MK) $(DISK) $(HD) $(CPMHD) $(SOFTHD) $(TESTDISK) $(TESTHD) $(SELFA) $(SELFB)
 
-.PHONY: all clean hddiskmaker cpmhd softhd testdisk selfdisks FORCE
+.PHONY: all disk400 clean hddiskmaker cpmhd softhd testdisk selfdisks FORCE
 # a target whose recipe fails is removed, so that a half-made file (LO68
 # writes its output even when symbols are missing) is not taken as done
 .DELETE_ON_ERROR:

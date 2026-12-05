@@ -3,6 +3,8 @@
 
   dri.py info FILE          print header
   dri.py bin FILE OUT       write text+data as a flat binary (bss not included)
+  dri.py base FILE TOP      print, in hex, the highest address on a 256-byte
+                            boundary where FILE, bss included, ends by TOP
 """
 import struct, sys
 
@@ -29,6 +31,9 @@ def main():
               f"bss={o['bsize']:#x} syms={o['ssize']:#x} entry={o['entry']:#x}")
     elif cmd == 'bin':
         open(sys.argv[3], 'wb').write(o['text'] + o['data'])
+    elif cmd == 'base':
+        top = int(sys.argv[3], 16)
+        print(f"{(top - o['tsize'] - o['dsize'] - o['bsize']) & ~0xff:X}")
     else:
         raise SystemExit(__doc__)
 

@@ -4,12 +4,26 @@
 floppy drives, and SCSI disks. CP/M sits at `$E8000`, just under 1MB; the TPA runs from the
 top of the Mac system heap up to CP/M, about 900K.
 
+The 400K disk (`cpm68k400.dsk`, `make disk400`) is for the Macintosh 128K
+and 512K, with the 64K ROM and a 400K drive, and starts on a Plus too. CP/M
+sits just under the screen of a 128K, from about `$F900` to `$1A700`, and
+the TPA, from the system heap up to it, is about 40K. That BIOS has no
+SCSI disks and one track buffer instead of four, and BIOS 53 and 54 return
+-1. The disk has PIP, STAT, ED, DDT, DUMP, SD, INIT, MORE, FIND, SETUP and
+EJECT; its PIP is patched to see a TPA that ends below 64K
+(`tools/hitpa.py`). The keyboards of the 128K and the 512K have no keypad:
+ESC is Command-[.
+
 **Disks.** Drives A: and B: are the internal and external 800K floppy
 drives: 1600 blocks of 512 bytes, seen as 100 tracks of 64 128-byte
 sectors. Tracks 0-7 hold the Mac boot blocks and CP/M, which leaves 732K
 for files and 128 directory entries. `tools/diskdefs` describes the format
 to cpmtools (`-f mac800`), so you can copy files to and from images with
-`cpmcp` and `cpmls`. 400K disks are not supported.
+`cpmcp` and `cpmls`. The 800K disk does not read 400K disks.
+
+The 400K disk is single-sided: 800 blocks, 50 tracks. Tracks 0-4 hold the
+boot blocks and CP/M, which leaves 360K for files and 64 directory entries
+(`-f mac400`). Its CP/M reads only 400K disks, in either drive.
 
 Drives C: to H: are the `CPM68K` partitions on SCSI disks, up to 64M each
 (see [The disk format](how-it-works.md#the-disk-format)). CP/M has no folders: each drive has one

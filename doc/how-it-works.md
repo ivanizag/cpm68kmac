@@ -35,6 +35,23 @@ else (the console, the serial ports, the disk cache) is new code.
 blocks, with the address and size of `CPM.SYS` patched in, followed by
 `CPM.SYS` itself.
 
+### Booting on a Macintosh 128K or 512K
+
+Their 64K ROM also reads the boot blocks and calls them, but it leaves no
+driver refnum at `$B34`: `boot.s` tells the ROMs apart by `ROM85` (`$28E`,
+negative on the 64K ROM) and reads through the `.Sony` driver, -5, then.
+On a 128K, CP/M goes from about `$F900` to `$1A700`, over the place the ROM
+loaded the boot blocks (`$10000`) and its stack (`$FC00`): so `boot.s` first
+moves the stack below where CP/M goes, copies itself under it and goes on
+from the copy.
+
+The 64K ROM has no `_InitEvents` either: its traps share one table, and the
+number of `_InitEvents` is a QuickDraw routine there. Apple's boot blocks
+of 1984 made the event queue by hand, and the 400K BIOS does the same
+(`initev64` in `bios.c`): 30 elements of 22 bytes, all free, `SysEvtBuf`,
+`EvtBufCnt`, `SysEvtMask` and the key repeat thresholds from the parameter
+RAM.
+
 ### Booting from a SCSI disk
 
 CP/M can also start from a SCSI disk, with no floppy, when the disk was
@@ -115,8 +132,9 @@ Disks are 800K double-sided Mac floppies, which the `.Sony` driver reads
 as 1600 blocks of 512 bytes. The BIOS presents them to CP/M as 100 tracks
 of 8K, each of 64 sectors of 128 bytes, with no sector skew: the driver
 already deals with the physical layout. The disk parameters are in
-`dpb800` in [src/bios/bios.c](../src/bios/bios.c): 2K allocation blocks and
-128 directory entries.
+`dpbfl` in [src/bios/bios.c](../src/bios/bios.c): 2K allocation blocks and
+128 directory entries. The 400K disk is 50 tracks, 5 of them reserved, with
+64 directory entries.
 
 The first 8 tracks (64K) are reserved: the Mac boot blocks and `CPM.SYS`.
 The rest is a normal CP/M file system. [tools/diskdefs](../tools/diskdefs)
