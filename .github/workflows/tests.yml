@@ -48,6 +48,13 @@ jobs:
       - name: Build CP/M under CP/M
         run: python3 tests/selfhost.py --izmac ./headless
 
+      # tests/screen.py reads the screenshots with Pillow
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Pillow
+        run: python3 -m pip install pillow
+
       - name: The 400K disk on the Macintosh 128K and 512K
         run: python3 tests/disk400.py --izmac ./headless
 
