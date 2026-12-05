@@ -22,30 +22,41 @@ jobs:
       - name: Build izmac headless
         run: cd izmac && go build -o "$GITHUB_WORKSPACE/headless" ./frontend/headless
 
-      # The Macintosh Plus ROM is Apple's and is not in this repository.
-      # tests/macrom.py downloads it the first time into ~/.cache/cpm68mac
-      # and checks its SHA-256.  It is saved to the cache straight away, not
-      # at the end of the job, so a run whose tests fail keeps it too
-      - name: Restore the Macintosh Plus ROM
+      # The Macintosh ROMs are Apple's and are not in this repository: the
+      # Plus's, and the 128K's and the 512K's for the 400K disk.
+      # tests/macrom.py downloads them the first time into ~/.cache/cpm68mac
+      # and checks their SHA-256.  They are saved to the cache straight away,
+      # not at the end of the job, so a run whose tests fail keeps them too
+      - name: Restore the Macintosh ROMs
         id: rom
         uses: actions/cache/restore@v4
         with:
           path: ~/.cache/cpm68mac
-          key: macplus-rom-dd908e2b
-      - name: Fetch the Macintosh Plus ROM
-        run: python3 -c 'import sys; sys.path.insert(0, "tests"); import macrom; print(macrom.rom())'
-      - name: Save the Macintosh Plus ROM
+          key: mac-roms-dd908e2b-13fe8312-fe6a1cef
+      - name: Fetch the Macintosh ROMs
+        run: python3 -c 'import sys; sys.path.insert(0, "tests"); import macrom; [print(macrom.rom(model=m)) for m in macrom.ROMS]'
+      - name: Save the Macintosh ROMs
         if: steps.rom.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: ~/.cache/cpm68mac
-          key: macplus-rom-dd908e2b
+          key: mac-roms-dd908e2b-13fe8312-fe6a1cef
 
       - name: Run the tests
         run: python3 tests/run.py --izmac ./headless
 
       - name: Build CP/M under CP/M
         run: python3 tests/selfhost.py --izmac ./headless
+
+      # tests/screen.py reads the screenshots with Pillow
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Pillow
+        run: python3 -m pip install pillow
+
+      - name: The 400K disk on the Macintosh 128K and 512K
+        run: python3 tests/disk400.py --izmac ./headless
 
       - name: Keep what the run left
         if: always()
@@ -55,3 +66,4 @@ jobs:
           path: |
             build/testrun
             build/selfhost
+            build/disk400run

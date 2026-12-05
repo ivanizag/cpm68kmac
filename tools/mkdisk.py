@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
 """Build the boot tracks of a CP/M-68K Mac diskette.
 
-  mkdisk.py BOOT.O CPM.SYS OUT.BIN
+  mkdisk.py BOOT.O CPM.SYS OUT.BIN [TRACKS]
 
 BOOT.O is the AS68 object of src/boot/boot.s (position independent, linked
-nowhere).  CPM.SYS is the RELOC'd system.  OUT.BIN is the 64K of reserved
-tracks: the 1K boot blocks with sysbase/syslen patched, then CPM.SYS laid
+nowhere).  CPM.SYS is the RELOC'd system.  OUT.BIN is the reserved tracks,
+TRACKS of 8K (8 by default, 64K; 5 on a 400K disk): the 1K boot blocks with sysbase/syslen patched, then CPM.SYS laid
 out flat (text and data; the boot code clears the bss).
 """
 import struct, sys
 sys.path.insert(0, __file__.rsplit('/', 1)[0])
 import dri
 
-BOOTTRACKS = 8 * 8192
+BOOTTRACKS = (int(sys.argv[4]) if len(sys.argv) > 4 else 8) * 8192
 SYSBASE_OFF = 0x96          # sysbase, syslen, bssadr, bsslen in boot.s
 
 boot = dri.parse(sys.argv[1])

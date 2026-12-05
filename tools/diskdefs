@@ -10,3 +10,16 @@ diskdef mac800
   boottrk 8
   os 2.2
 end
+
+# CP/M-68K on a Macintosh 400K diskette (make disk400): 800 blocks seen as
+# 50 tracks of 64 128-byte sectors; tracks 0-4 hold boot blocks and CP/M.
+diskdef mac400
+  seclen 128
+  tracks 50
+  sectrk 64
+  blocksize 2048
+  maxdir 64
+  skew 0
+  boottrk 5
+  os 2.2
+end

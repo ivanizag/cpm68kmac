@@ -1,7 +1,8 @@
 # CP/M-68K for the Macintosh Plus
 
 Digital Research's CP/M-68K 1.3 running on a Macintosh Plus, booting from
-an 800K floppy or from a SCSI disk.
+an 800K floppy or from a SCSI disk, and on a Macintosh 128K or 512K from a
+400K floppy.
 
 BDOS and CPP are the same as in the original distribution with a new BIOS
 that relies on the Mac ROM for the disk and keyboard, and draws the console
@@ -17,6 +18,8 @@ The [releases](https://github.com/ivanizag/cpm68kmac/releases) have the
 disk images ready to use:
 
 - `cpm68k.dsk`: the CP/M boot floppy, 800K.
+- `cpm68k400.dsk`: a 400K boot floppy for the Macintosh 128K and 512K,
+  with fewer programs and about 40K of memory for them on a 128K.
 - `cpm68k.hda`: a bootable hard disk with only CP/M, two 16M drives.
 - `cpm68ksoft.hda`: a bootable hard disk with six drives of software:
   languages, editors, WordStar, dBASE II and games.
@@ -25,7 +28,8 @@ disk images ready to use:
 
 The hard disks go on a BlueSCSI or another SCSI disk emulator. They all run
 on a real Macintosh Plus and on the
-[izmac](https://github.com/ivanizag/izmac) emulator.
+[izmac](https://github.com/ivanizag/izmac) emulator, and the 400K floppy on
+izmac's 128K and 512K (`izmac -model 128k cpm68k400.dsk`).
 
 ## Using it
 
