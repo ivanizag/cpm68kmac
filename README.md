@@ -7,6 +7,8 @@ BDOS and CPP are the same as in the original distribution with a new BIOS
 that relies on the Mac ROM for the disk and keyboard, and draws the console
 directly into the screen memory.
 
+<img src="doc/images/boot.png" width="512" alt="CP/M-68K started from a floppy on a Macintosh Plus, in the Monaco font, after DIR and STAT">
+
 Use of AI: most of the code has been written by Opus 5.5 under Claude Code.
 
 ## Download
