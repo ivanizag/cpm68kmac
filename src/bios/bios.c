@@ -30,6 +30,7 @@ extern WORD sccin(), sccist(), sccost(), scsiio();
 #define MODEM   2L      /* PUNCH and READER: the modem port */
 extern LONG cpmbase;
 extern BYTE font[];
+extern BYTE version[];  /* VERSION.S, made by tools/mkversion.py */
 /* the settings SETUP changes, kept in the data of CP/M on the boot
    tracks (keys.s, made by tools/mkkeys.py) */
 extern LONG cfgsys;     /* where CP/M starts, filled in at boot */
@@ -1018,7 +1019,9 @@ biosinit()
         scrn = (BYTE *)(SCRNBASE + YOFF * RB);
         clrscr();
         initdsks();
-        prints("CP/M-68K 1.3 for the Macintosh Plus https://github.com/ivanizag/cpm68kmac\r\n");
+        prints("CP/M-68K 1.3 for the Macintosh Plus, cpm68kmac ");
+        prints(version);
+        prints("\r\nhttps://github.com/ivanizag/cpm68kmac\r\n");
         prints("Keyboard ");
         for (i = 0; i < 8 && kbd[i]; i++) cons_out(kbd[i]);
         prints(BLACKBG ? ", black background" : ", white background");

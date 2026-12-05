@@ -7,7 +7,9 @@ name: release
 #   cpm68k.hda           a hard disk with only CP/M, bootable
 #   cpm68ksoft.hda       the software disk, bootable
 #   cpm68kdiskmaker.hda  System 6.0.8 and CP/M Disk Maker, for a BlueSCSI
-# The keyboard layout is the Makefile's default.
+# CP/M is built with the Monaco 9 font, taken from the System 6.0.8 the hard
+# disk downloads, and shows the tag at boot. The keyboard layout is the
+# Makefile's default.
 
 on:
   push:
@@ -24,9 +26,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # What the hard disks download (System 6.0.8, the software of the
-      # software disk) is checked against its SHA-256 by the scripts; the
-      # cache only saves fetching it again
+      # What the hard disks download (System 6.0.8, which also gives Monaco,
+      # and the software of the software disk) is checked against its SHA-256
+      # by the scripts; the cache only saves fetching it again
       - name: Restore the downloads
         uses: actions/cache@v4
         with:
@@ -37,7 +39,7 @@ jobs:
           restore-keys: release-downloads-
 
       - name: Build the disk images
-        run: ./dmake cpm68k.dsk cpmhd softhd hddiskmaker
+        run: ./dmake FONT=monaco VERSION="$GITHUB_REF_NAME" cpm68k.dsk cpmhd softhd hddiskmaker
 
       - name: Create the draft release
         env:

@@ -3,8 +3,11 @@
 # The DRI tools (Alcyon C, AS68, LO68, RELOC) run on Linux under m68.
 
 CPMBASE = E8000          # where CP/M (CCP + BDOS + BIOS) is relocated to
-# console font; tools/mkmacfont.py makes one from Monaco 9 (see its header)
+# console font: an AS68 file, or monaco for Monaco 9, which tools/mkmacfont.py
+# takes from the System 6.0.8 that tools/mkhd.py downloads (see their headers)
 FONT    = src/bios/font.s
+# shown at boot; the release workflow gives the tag
+VERSION = dev
 # settings at boot, which SETUP.68K changes: keyboard layout (tools/mkkeys.py
 # has them) and background, WHITE or BLACK
 LAYOUT  = US
@@ -59,8 +62,19 @@ $(B)/BIOSA.O: src/bios/biosa.s $(B)/.tools
 
 # FONT.S and KEYS.S are remade on every run but only change, and so only
 # cause a rebuild, when FONT or LAYOUT names something else
-$(B)/FONT.S: FORCE $(B)/.tools
-	cmp -s $(FONT) $@ || cp $(FONT) $@
+ifeq ($(FONT),monaco)
+FONTFILE = build/font/monaco.s
+else
+FONTFILE = $(FONT)
+endif
+
+$(B)/FONT.S: FORCE $(FONTFILE) $(B)/.tools
+	cmp -s $(FONTFILE) $@ || cp $(FONTFILE) $@
+
+build/font/monaco.s: tools/mkmacfont.py tools/mkhd.py
+	mkdir -p build/font
+	python3 tools/mkhd.py --fetch system6.img
+	python3 tools/mkmacfont.py build/cache/system6.img $@
 
 $(B)/FONT.O: $(B)/FONT.S
 	$(M68) AS68.68K -l -u FONT.S
@@ -69,6 +83,15 @@ $(B)/FONT.O: $(B)/FONT.S
 $(B)/KEYS.S: FORCE $(B)/.tools
 	python3 tools/mkkeys.py bios $(LAYOUT) $(VIDEO) > $@.new
 	cmp -s $@.new $@ && rm $@.new || mv $@.new $@
+
+# VERSION.S, the same way, when VERSION changes
+$(B)/VERSION.S: FORCE $(B)/.tools
+	python3 tools/mkversion.py '$(VERSION)' > $@.new
+	cmp -s $@.new $@ && rm $@.new || mv $@.new $@
+
+$(B)/VERSION.O: $(B)/VERSION.S
+	$(M68) AS68.68K -l -u VERSION.S
+	test -s $@
 
 $(B)/KEYS.O: $(B)/KEYS.S
 	$(M68) AS68.68K -l -u KEYS.S
@@ -136,9 +159,9 @@ $(B)/BOOT.O: src/boot/boot.s $(B)/.tools
 	test -s $@
 
 # Link the BIOS with DRI's CCP+BDOS library, then fix it at CPMBASE
-$(B)/CPM.SYS: $(B)/BIOSA.O $(B)/BIOS.O $(B)/FONT.O $(B)/KEYS.O
+$(B)/CPM.SYS: $(B)/BIOSA.O $(B)/BIOS.O $(B)/FONT.O $(B)/KEYS.O $(B)/VERSION.O
 	rm -f $(B)/CPM.REL $@
-	$(M68) LO68.68K -r -ucpm -o CPM.REL CPMLIB BIOSA.O BIOS.O FONT.O KEYS.O CLIB
+	$(M68) LO68.68K -r -ucpm -o CPM.REL CPMLIB BIOSA.O BIOS.O FONT.O KEYS.O VERSION.O CLIB
 	$(M68) NM68.68K CPM.REL > CPM.NM
 	-$(M68) RELOC.REL -b$(CPMBASE) CPM.REL CPM.SYS
 	test -s $@
@@ -339,7 +362,7 @@ SELFB = build/self-b.dsk
 SELFTOOLS = $(DIST)/DISK4/CP68.REL $(DIST)/DISK5/C068.REL $(DIST)/DISK5/C168.REL \
             $(DIST)/DISK2/AS68.REL $(DIST)/DISK3/LO68.REL $(DIST)/DISK1/RELOC.REL \
             $(DIST)/DISK1/PIP.REL
-SELFSRC = $(B)/BIOS.C $(B)/BIOSA.S $(B)/FONT.S $(B)/KEYS.S tests/make.sub tests/selfdone.txt
+SELFSRC = $(B)/BIOS.C $(B)/BIOSA.S $(B)/FONT.S $(B)/KEYS.S $(B)/VERSION.S tests/make.sub tests/selfdone.txt
 SELFDATA = $(B)/AS68SYMB.DAT $(B)/CPMLIB $(B)/CLIB
 
 $(SELFA): $(B)/BOOTTRK.BIN $(SELFTOOLS) $(B)/.tools
@@ -364,7 +387,7 @@ $(SELFB): $(SELFSRC) $(SELFDATA) $(B)/BOOTTRK.BIN
 selfdisks: $(SELFA) $(SELFB)
 
 clean:
-	rm -rf build/sys $(ME) $(TE) $(MK) $(DISK) $(HD) $(CPMHD) $(SOFTHD) $(TESTDISK) $(TESTHD) $(SELFA) $(SELFB)
+	rm -rf build/sys build/font $(ME) $(TE) $(MK) $(DISK) $(HD) $(CPMHD) $(SOFTHD) $(TESTDISK) $(TESTHD) $(SELFA) $(SELFB)
 
 .PHONY: all clean hddiskmaker cpmhd softhd testdisk selfdisks FORCE
 # a target whose recipe fails is removed, so that a half-made file (LO68
