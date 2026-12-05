@@ -8,6 +8,7 @@ a:as68 -l -u bios.s
 a:as68 -l -u biosa.s
 a:as68 -l -u font.s
 a:as68 -l -u keys.s
-a:lo68 -r -ucpm -o cpm.rel cpmlib biosa.o bios.o font.o keys.o clib
+a:as68 -l -u version.s
+a:lo68 -r -ucpm -o cpm.rel cpmlib biosa.o bios.o font.o keys.o version.o clib
 a:reloc -be8000 cpm.rel cpm.sys
 a:pip axo:=selfdone.txt

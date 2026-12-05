@@ -3,6 +3,7 @@
 starts a Macintosh Plus in System 6 with CP/M Disk Maker on it.
 
     mkhd.py [--cache DIR] [--test] MAKER.BIN OUT.HDA
+    mkhd.py [--cache DIR] --fetch NAME
 
 MAKER.BIN is the application, in MacBinary, as tools/mkapp.py makes it.  OUT
 is a 20MB disk: Apple's partition map and SCSI driver, then an HFS volume,
@@ -25,6 +26,9 @@ test suite, at a fixed commit, which izmac builds from Apple's own System
 
 --test puts CP/M Disk Maker in the System Folder in place of the Finder, so
 that the Mac starts it: for the tests, which have no mouse to open it with.
+
+--fetch only downloads NAME, one of the two images, into DIR: the build
+takes Monaco 9 from system6.img for FONT=monaco.
 
 Needs hfsutils (hformat, hmount, hcopy...): run it in the build container.
 """
@@ -80,9 +84,15 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('--cache', default='build/cache')
     ap.add_argument('--test', action='store_true')
-    ap.add_argument('app')
-    ap.add_argument('out')
+    ap.add_argument('--fetch', choices=sorted(DOWNLOADS))
+    ap.add_argument('app', nargs='?')
+    ap.add_argument('out', nargs='?')
     a = ap.parse_args()
+    if a.fetch:
+        fetch(a.cache, a.fetch)
+        return
+    if not a.out:
+        ap.error('give MAKER.BIN and OUT.HDA')
 
     system6 = fetch(a.cache, 'system6.img')
     driver = open(fetch(a.cache, 'hddriver.img'), 'rb').read()

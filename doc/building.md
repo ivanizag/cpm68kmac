@@ -16,7 +16,10 @@ Options, given on the command line, as `./dmake NAME=value`:
 - `LAYOUT`: the keyboard layout at boot, `US` (the default), `UK`, `DE`,
   `FR` or `ES`.
 - `VIDEO`: the background at boot, `WHITE` (the default) or `BLACK`.
-- `FONT`: the console font, `src/bios/font.s` by default (see below).
+- `FONT`: the console font, `src/bios/font.s` by default, or `monaco` (see
+  below).
+- `VERSION`: what the boot screen shows after "cpm68kmac", `dev` by
+  default. The release workflow gives the tag, such as `v1.1`.
 - `BASIC`: `1` puts EhBASIC on the disk; the default is `0`. EhBASIC is for
   personal use only: see its license.
 
@@ -36,7 +39,12 @@ clean first. `./dmake clean` removes everything that was built.
 
 The default console font is the public-domain X11 misc-fixed 6x13. Monaco 9
 looks more like a Mac, but it is Apple's, so it is not part of this project.
-Take it from a System disk or System file you own:
+`./dmake FONT=monaco` takes it from the System 6.0.8 that the hard disk for
+a BlueSCSI downloads (see below): the first time, it downloads that into
+`build/cache`, and `tools/mkmacfont.py` makes `build/font/monaco.s` from
+it. The images of the releases are built this way.
+
+It can also come from a System disk or System file you own:
 
 ```
 python3 tools/mkmacfont.py SYSTEM.DSK build/monaco.s

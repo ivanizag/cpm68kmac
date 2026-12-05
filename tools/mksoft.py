@@ -479,8 +479,9 @@ def drive_system():
         areas[n] = d
     s = Area('SYSTEM 10', 'm68dri')
     for f, src in (('BIOS.C', 'src/bios/bios.c'), ('BIOSA.S', 'src/bios/biosa.s'),
-                   ('FONT.S', 'the font, made by tools/mkfont.py'),
-                   ('KEYS.S', 'the keyboard layouts, made by tools/mkkeys.py')):
+                   ('FONT.S', 'the font, made by tools/mkfont.py or tools/mkmacfont.py'),
+                   ('KEYS.S', 'the keyboard layouts, made by tools/mkkeys.py'),
+                   ('VERSION.S', 'the version shown at boot, made by tools/mkversion.py')):
         s.add(f, cpmtext(open(os.path.join(SYS, f), 'rb').read()), 'project',
               src + ', as built into CPM.SYS, in CP/M text')
     for f in ('CPMLIB', 'CLIB', 'AS68SYMB.DAT',
@@ -511,7 +512,8 @@ as68 -l -u -s c: -f c: bios.s
 as68 -l -u -s c: -f c: biosa.s
 as68 -l -u -s c: -f c: font.s
 as68 -l -u -s c: -f c: keys.s
-lo68 -r -ucpm -o cpm.rel cpmlib biosa.o bios.o font.o keys.o clib
+as68 -l -u -s c: -f c: version.s
+lo68 -r -ucpm -o cpm.rel cpmlib biosa.o bios.o font.o keys.o version.o clib
 reloc -be8000 cpm.rel cpm.sys
 '''
 
@@ -552,10 +554,10 @@ the sources of this CP/M, to rebuild CPM.SYS: see its README.TXT.
 
 README_SOURCES = '''THE SOURCES OF CP/M-68K FOR THE MACINTOSH PLUS
 
-BIOS.C BIOSA.S FONT.S KEYS.S are the BIOS of the CP/M this disk was made
-for, with the font and keyboard layout it was built with.  SUBMIT MAKE
-compiles and links them with CPMLIB, DRI's BDOS and CCP, into CPM.SYS at
-$E8000: the same file as on the boot disk, byte for byte.  It runs on
+BIOS.C BIOSA.S FONT.S KEYS.S VERSION.S are the BIOS of the CP/M this disk
+was made for, with the font, keyboard layout and version it was built with.
+SUBMIT MAKE compiles and links them with CPMLIB, DRI's BDOS and CCP, into
+CPM.SYS at $E8000: the same file as on the boot disk, byte for byte.  It runs on
 C: (AS68 -s c: finds its AS68SYMB.DAT here, not in user area 0).  Putting it on
 a disk is not done here: the build on a PC does that.
 
