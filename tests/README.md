@@ -151,8 +151,13 @@ the disk, types commands and reads the screen back with
 [screen.py](screen.py), as the software disk's test below does. On the 128K
 it lists the disk, copies a file with PIP and runs the copy, writes a file
 with ED and dumps it, and saves a setting with SETUP and starts again to
-see it. The ROMs of the 128K and the 512K are downloaded and kept as the
-Plus's is ([macrom.py](macrom.py)). The cases leave their screens in
+see it. Two cases start from the external drive with the internal one
+empty, as from a Floppy Emu: the 800K disk on the Plus and the 400K one on
+the 128K, which have to make the external drive A: and save the settings
+there. izmac keeps a disk with no boot blocks out of the internal drive
+until the Finder runs, which it never does here, so an empty image in the
+internal drive leaves it empty. The ROMs of the 128K and the 512K are
+downloaded and kept as the Plus's is ([macrom.py](macrom.py)). The cases leave their screens in
 `build/disk400run/NAME`.
 
 ## The software disk

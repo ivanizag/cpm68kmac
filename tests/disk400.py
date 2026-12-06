@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Try the 400K disk on the Macintosh 128K and 512K, in izmac.
+"""Try the 400K disk on the Macintosh 128K and 512K, and starting from the
+external drive, in izmac.
 
     tests/disk400.py --izmac PATH/TO/headless [--no-build] [--jobs N] [CASE...]
 
-Makes cpm68k400.dsk with ./dmake disk400 (unless --no-build), then, for each
-case below, starts izmac as the model of the case with a copy of the disk in
-the internal drive, types the case's keys, reads the screen back as text
+Makes cpm68k400.dsk and cpm68k.dsk with ./dmake (unless --no-build), then,
+for each case below, starts izmac as the model of the case with a copy of
+the disk in the internal drive, or in the external one with the internal one
+empty, as with a Floppy Emu, types the case's keys, reads the screen back as text
 (tests/screen.py) and looks for what should be there.  A case with a second
 set of keys starts the Mac again from the same disk and types those: to see
 that what the first run saved is still there.  The cases run in parallel,
@@ -22,10 +24,12 @@ import macrom
 import screen
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DISK = os.path.join(ROOT, 'cpm68k400.dsk')
+DISK400 = os.path.join(ROOT, 'cpm68k400.dsk')
+DISK800 = os.path.join(ROOT, 'cpm68k.dsk')
 
 W = r'\w\w\w\w\w'       # ten seconds
 BANNER = 'CP/M-68K 1.3 for the Macintosh 128K and 512K'
+EXTERNAL = 'Started from the external drive: it is A:, the internal one B:'
 # name: (model, keys, then: keys after starting again or None,
 #        text the screen should have at the end)
 CASES = {
@@ -43,13 +47,22 @@ CASES = {
              [BANNER, 'A: PIP      68K', 'A: RW, FREE SPACE:']),
     'plus': ('plus', r'dir\r\wstat\r\w', None,
              [BANNER, 'A: PIP      68K', 'A: RW, FREE SPACE:']),
+    # started from the external drive, A: is that one: SETUP saves there
+    'external': ('plus', r'dir\r\wsetup\r\w\wb\ws\w\w', r'dir\r\w',
+                 [EXTERNAL, 'Keyboard US, black background', 'PIP      68K']),
+    'external400': ('128k', r'dir\r\wsetup\r\w\wb\ws\w\w', r'dir\r\w',
+                    [EXTERNAL, 'Keyboard US, black background', 'A: PIP      68K']),
 }
+# the cases on the 800K disk, cpm68k.dsk, and those started from the
+# external drive
+ON800 = {'external'}
+FROM_EXTERNAL = {'external', 'external400'}
 
 
-def izmac(binary, rom, model, keys, png, work):
+def izmac(binary, rom, model, keys, png, work, disks):
     r = subprocess.run([binary, '-model', model, '-rom', rom, '-speed', 'full',
                         '-frames', '1500', '-type', keys, '-typeframes', '1500',
-                        '-png', png, 'a.dsk'],
+                        '-png', png] + disks,
                        cwd=work, capture_output=True, text=True)
     open(os.path.join(work, 'izmac.log'), 'a').write(r.stdout + r.stderr)
 
@@ -58,12 +71,19 @@ def run(name, model, keys, then, binary, out):
     work = os.path.join(out, name)
     shutil.rmtree(work, ignore_errors=True)
     os.makedirs(work)
-    shutil.copy(DISK, os.path.join(work, 'a.dsk'))
+    shutil.copy(DISK800 if name in ON800 else DISK400, os.path.join(work, 'a.dsk'))
+    disks = ['a.dsk']
+    if name in FROM_EXTERNAL:
+        # a disk with no boot blocks is put in the internal drive only once
+        # the Finder runs, which it never does here: the drive stays empty
+        size = os.path.getsize(os.path.join(work, 'a.dsk'))
+        open(os.path.join(work, 'empty.dsk'), 'wb').truncate(size)
+        disks = ['empty.dsk', 'a.dsk']
     rom = macrom.rom(model=model)
     png = os.path.join(work, 'screen.png')
-    izmac(binary, rom, model, keys, png, work)
+    izmac(binary, rom, model, keys, png, work, disks)
     if then is not None:
-        izmac(binary, rom, model, then, png, work)
+        izmac(binary, rom, model, then, png, work, disks)
     return screen.text(png) if os.path.exists(png) else []
 
 
@@ -81,7 +101,7 @@ def main():
         if c not in CASES:
             ap.error('no case %s: %s' % (c, ' '.join(CASES)))
     if not a.no_build:
-        subprocess.run([os.path.join(ROOT, 'dmake'), 'disk400'], check=True,
+        subprocess.run([os.path.join(ROOT, 'dmake'), 'cpm68k.dsk', 'disk400'], check=True,
                        stdout=subprocess.DEVNULL)
     binary = os.path.abspath(a.izmac)
 
