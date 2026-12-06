@@ -15,7 +15,10 @@ EJECT; its PIP is patched to see a TPA that ends below 64K
 ESC is Command-[.
 
 **Disks.** Drives A: and B: are the internal and external 800K floppy
-drives: 1600 blocks of 512 bytes, seen as 100 tracks of 64 128-byte
+drives. When CP/M starts from the external drive, as from a Floppy Emu with
+the internal drive empty, A: is the external drive and B: the internal one,
+and the boot screen says so: CP/M goes on with the disk it started from, and
+`SETUP` saves there. A disk is 1600 blocks of 512 bytes, seen as 100 tracks of 64 128-byte
 sectors. Tracks 0-7 hold the Mac boot blocks and CP/M, which leaves 732K
 for files and 128 directory entries. `tools/diskdefs` describes the format
 to cpmtools (`-f mac800`), so you can copy files to and from images with
@@ -92,8 +95,8 @@ the floppy and on SCSI drives.
   B:. When it is the current drive, it waits for another disk before CP/M
   goes on. Starting the Mac with the mouse button held down also ejects
   the floppies.
-- Command-Shift-1 and Command-Shift-2 eject the disk in A: or B: whenever
-  a program reads the keyboard, as on the Mac. CP/M is not told: after
+- Command-Shift-1 and Command-Shift-2 eject the disk in the internal or the
+  external drive whenever a program reads the keyboard, as on the Mac. CP/M is not told: after
   putting in another disk, press ^C at the prompt so that it reads the new
   one. `EJECT` does that by itself.
 - `PIP`, `STAT`, `ED`, `DDT`, `DUMP`, `COPY`, `INIT`, `SD`, `RELOC`, `MORE`

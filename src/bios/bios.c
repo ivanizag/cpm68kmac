@@ -358,6 +358,7 @@ WORD kdead;             /* the dead key pressed last, $80-$83, or 0 */
 #define KEY1    0x12
 #define KEY2    0x13
 LONG ejectdsk();
+extern WORD flvref[];
 
 ejkey()
 {
@@ -366,7 +367,9 @@ ejkey()
         if ((evrec[7] & (CMDKEY | SHIFTKEY)) != (CMDKEY | SHIFTKEY)) return 0;
         k = (evrec[2] >> 8) & 0x7f;
         if (k != KEY1 && k != KEY2) return 0;
-        if (evrec[0] == 3) ejectdsk(k - KEY1);  /* keyDown */
+        /* the keys name the Mac's drives, 1 the internal one */
+        if (evrec[0] == 3)                      /* keyDown */
+                ejectdsk(flvref[0] == k - KEY1 + 1 ? 0 : 1);
         return 1;
 }
 
@@ -528,6 +531,10 @@ struct dph dphtab[NDSK] = {
         { 0L, {0, 0, 0}, dirbuf, &dpbfl, csv1, alv1 },
 };
 WORD    ndsk = NFLOP;   /* the drives there are, with the SCSI ones */
+/* the Mac drive of A: and B:, for the .Sony driver: 1 the internal, 2 the
+   external.  Started from the external drive (a Floppy Emu, often), A: is
+   that one, so that CP/M goes on with the disk it started from */
+WORD    flvref[NFLOP] = { 1, 2 };
 WORD    bootid = -1;    /* the SCSI disk CP/M started from, -1 a floppy */
 LONG    bootblk = -1L;  /* its CPMBOOT partition: CPM.SYS, as on a floppy */
 WORD    bootdk;         /* the drive the CCP starts on: _init gives it */
@@ -587,7 +594,7 @@ BYTE *buf;
                 return hdxfer(dsk - NFLOP, ((LONG)trk << 4) + blk, n, buf, wr);
 #endif
         clrpb();
-        pb.vrefnum = dsk + 1;
+        pb.vrefnum = flvref[dsk];
         pb.refnum = SONY;
         pb.buffer = (LONG)buf;
         pb.reqcnt = (LONG)n << 9;
@@ -746,7 +753,7 @@ WORD dsk;
                         tbval[i] = 0;
                 }
         clrpb();
-        pb.vrefnum = dsk + 1;
+        pb.vrefnum = flvref[dsk];
         pb.refnum = SONY;
         pb.cscode = 7;          /* ejectCode */
         return (LONG)macctl(&pb);
@@ -763,7 +770,7 @@ WORD dsk;
         if (dsk >= NFLOP && dsk < ndsk) return 1L;
         if (dsk < 0 || dsk >= NFLOP) return 0L;
         clrpb();
-        pb.vrefnum = dsk + 1;
+        pb.vrefnum = flvref[dsk];
         pb.refnum = SONY;
         pb.cscode = 8;          /* drvStsCode */
         if (macstat(&pb) != 0) return 0L;
@@ -1070,6 +1077,10 @@ biosinit()
         flushev(0x0000ffffL);
         scrn = (BYTE *)(SCRNBASE + YOFF * RB);
         clrscr();
+        if (*(WORD *)0x210L == 2) {     /* BootDrive: the external floppy */
+                flvref[0] = 2;
+                flvref[1] = 1;
+        }
         initdsks();
 #ifdef SMALL
         prints("CP/M-68K 1.3 for the Macintosh 128K and 512K, cpm68kmac ");
@@ -1088,6 +1099,8 @@ biosinit()
         prints("ESC is the Clear key of the keypad, or Command-[\r\n");
 #endif
         prints("EJECT, or Command-Shift-1 or 2, ejects a disk\r\n");
+        if (flvref[0] == 2)
+                prints("Started from the external drive: it is A:, the internal one B:\r\n");
         /* started from a SCSI disk, through the driver of src/hdboot,
            whose refnum is -33 - ID, as Apple's; the floppy's is -5 */
 #ifndef SMALL
