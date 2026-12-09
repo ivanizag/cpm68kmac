@@ -72,10 +72,20 @@ right of `P` are `´ º` (´ is a dead key) and `[ {`. `Ñ` and `] }` follow
 dead `` ` `` and `^` on the `[` key. An accent followed by a space, or typed
 twice, gives the accent alone.
 
-The British, German and French layouts are unverified. They follow Apple's
-ISO layouts from memory, and an ISO keyboard has a key more than the Plus,
-beside the left Shift. If the Plus keyboards of those countries were laid
-out again on the US shape, as the Spanish one was, these layouts are wrong.
+The British, German and French layouts are Apple's, taken from the
+keyboard layout (`KCHR`) of each country's System 6 as it applies to the
+Plus keyboard (keyboard type 11 in the `itlk` resource), which gives exactly
+the keycaps of the Spanish keyboard above. Every country's Plus keyboard has
+the US shape, without the extra key of Apple's later ISO keyboards. British
+is the US layout with `£` on Shift-3 (`#` on Option-3), `` ` ~`` at the top
+left and `\ |` beside the space bar. German has `y` and `z` swapped, `ß`
+right of `0`, then a dead `´` (`` ` `` with Shift), `ü`, `ö`, `ä`, `< >`
+beside the space bar, `@ £` at the top left, and `@` on Option-Shift-1 too.
+French is AZERTY, with the digits on Shift, `` ` `` (dead) and `£` at the
+top left and `< >` beside the space bar. With Option they give what Apple's
+do, where ISO 8859-1 has it; a dead `~` is a plain `~`, as the dead keys are
+`` ` ´ ^ ¨`` only. [tools/keyboards](../tools/keyboards) has the layouts as
+taken out by [tools/kchr.py](../tools/kchr.py).
 
 **Serial ports.** Both run at 9600 baud, 8 data bits, no parity and 1 stop
 bit. LIST goes to the printer port, with handshake; PUNCH and READER use the

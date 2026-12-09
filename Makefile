@@ -141,7 +141,7 @@ $(B)/SETUPS.O: src/setup/setups.s $(B)/.tools
 	$(M68) AS68.68K -l -u SETUPS.S
 	test -s $@
 
-$(B)/LAYOUTS.O: tools/mkkeys.py $(B)/.tools
+$(B)/LAYOUTS.O: tools/mkkeys.py $(wildcard tools/keyboards/*.txt) $(B)/.tools
 	python3 tools/mkkeys.py setup > $(B)/LAYOUTS.S
 	$(M68) AS68.68K -l -u LAYOUTS.S
 	test -s $@

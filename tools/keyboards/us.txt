@@ -1,0 +1,57 @@
+# United States, System 6.0.7
+# from KCHR 0 of the System, for the Plus keyboard (tools/kchr.py)
+name us
+# key plain shift caps caps+shift option option+shift
+key 00 a A A A å Å
+key 01 s S S S ß Í
+key 02 d D D D ∂ Î
+key 03 f F F F ƒ Ï
+key 04 h H H H ˙ Ó
+key 05 g G G G © Ì
+key 06 z Z Z Z Ω Û
+key 07 x X X X ≈ Ù
+key 08 c C C C ç Ç
+key 09 v V V V √ ◊
+key 0b b B B B ∫ ı
+key 0c q Q Q Q œ Œ
+key 0d w W W W ∑ „
+key 0e e E E E ´* ‰
+key 0f r R R R ® Â
+key 10 y Y Y Y ¥ Á
+key 11 t T T T † Ê
+key 12 1 ! 1 ! ¡ ⁄
+key 13 2 @ 2 @ ™ €
+key 14 3 # 3 # £ ‹
+key 15 4 $ 4 $ ¢ ›
+key 16 6 ^ 6 ^ § ﬂ
+key 17 5 % 5 % ∞ ﬁ
+key 18 = + = + ≠ ±
+key 19 9 ( 9 ( ª ·
+key 1a 7 & 7 & ¶ ‡
+key 1b - _ - _ – —
+key 1c 8 * 8 * • °
+key 1d 0 ) 0 ) º ‚
+key 1e ] } ] } ‘ ’
+key 1f o O O O ø Ø
+key 20 u U U U ¨* Ë
+key 21 [ { [ { “ ”
+key 22 i I I I ^* È
+key 23 p P P P π ∏
+key 25 l L L L ¬ Ò
+key 26 j J J J ∆ Ô
+key 27 ' " ' " æ Æ
+key 28 k K K K ˚ 
+key 29 ; : ; : … Ú
+key 2a \ | \ | « »
+key 2b , < , < ≤ ¯
+key 2c / ? / ? ÷ ¿
+key 2d n N N N ~* ˆ
+key 2e m M M M µ ˜
+key 2f . > . > ≥ ˘
+key 32 ` ~ ` ~ `* Ÿ
+# dead key, alone, then letter and result pairs
+dead ^ ^ AÂ EÊ IÎ OÔ UÛ aâ eê iî oô uû
+dead ` ` AÀ EÈ IÌ OÒ UÙ aà eè iì oò uù
+dead ~ ~ AÃ NÑ OÕ aã nñ oõ
+dead ´ ´ AÁ EÉ IÍ OÓ UÚ aá eé ií oó uú
+dead ¨ ¨ AÄ EË IÏ OÖ UÜ YŸ aä eë iï oö uü yÿ

@@ -1,0 +1,57 @@
+# French (France), System 6.0.4
+# from KCHR 1 of the System, for the Plus keyboard (tools/kchr.py)
+name fr
+# key plain shift caps caps+shift option option+shift
+key 00 q Q Q Q ‡ Ω
+key 01 s S S S Ò ∑
+key 02 d D D D ∂ ∆
+key 03 f F F F ƒ ·
+key 04 h H H H Ì Î
+key 05 g G G G ﬁ ﬂ
+key 06 w W W W ‹ ›
+key 07 x X X X ≈ ⁄
+key 08 c C C C © ¢
+key 09 v V V V ◊ √
+key 0b b B B B ß ∫
+key 0c a A A A æ Æ
+key 0d z Z Z Z Â Å
+key 0e e E E E ê Ê
+key 0f r R R R ® €
+key 10 y Y Y Y Ú Ÿ
+key 11 t T T T † ™
+key 12 & 1 & 1  ´*
+key 13 é 2 é 2 ë „
+key 14 " 3 " 3 “ ”
+key 15 ' 4 ' 4 ‘ ’
+key 16 § 6 § 6 ¶ ^
+key 17 ( 5 ( 5 { [
+key 18 - _ - _ — –
+key 19 ç 9 ç 9 Ç Á
+key 1a è 7 è 7 « »
+key 1b ) ° ) ° } ]
+key 1c ! 8 ! 8 ¡ Û
+key 1d à 0 à 0 ø Ø
+key 1e $ * $ * ‚ ·
+key 1f o O O O œ Œ
+key 20 u U U U º ª
+key 21 ^* ¨* ^ ¨* ô Ô
+key 22 i I I I î ï
+key 23 p P P P π ∏
+key 25 l L L L ¬ |
+key 26 j J J J Ï Í
+key 27 ù % ù % Ù ‰
+key 28 k K K K È Ë
+key 29 m M M M µ Ó
+key 2a < > < > ≤ ≥
+key 2b ; . ; . … •
+key 2c = + = + ≠ ±
+key 2d n N N N ~* ı
+key 2e , ? , ? ∞ ¿
+key 2f : / : / ÷ \
+key 32 `* £ `* £ @ #
+# dead key, alone, then letter and result pairs
+dead ^ ^ aâ eê iî oô uû
+dead ` ` AÀ aà eè iì oò uù
+dead ~ ~ AÃ OÕ NÑ aã nñ oõ
+dead ´ ´ EÉ aá eé ií oó uú
+dead ¨ ¨ AÄ OÖ UÜ aä eë iï oö uü yÿ

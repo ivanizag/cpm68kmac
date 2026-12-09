@@ -202,6 +202,8 @@ The same tools run on the Mac itself: the self-hosting test builds
 - `src/maker`: CP/M Disk Maker, the Mac application of the hard disk (AS68).
 - `tools`: Python scripts that make the boot tracks, the fonts and the
   keyboard layouts, and prepare the third-party sources.
+  `tools/keyboards` has Apple's Plus keyboard layouts, taken out of System 6
+  by `tools/kchr.py`.
 - `tests`: the test suite and the self-hosting build.
 - `third_party`: the DRI distribution, m68, and the programs put on the
   disk, each with a note on where it came from and its license.
