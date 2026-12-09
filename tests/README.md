@@ -46,7 +46,8 @@ the end), `izmac.log` and the disks as the run left them.
 - **Keys:** the program posts key events into the Mac event queue with the ROM's
   `_PPostEvent`, the way the keyboard driver does. Each one has a raw key code
   and modifiers, so the console input tests need nobody at the keyboard, and
-  they also check the US and Spanish layouts, including dead keys.
+  they also check the US, Spanish, British, German and French layouts,
+  including dead keys.
 - **Console output** is checked by reading screen memory from inside the
   program, since the BIOS draws straight to it. The program finds the
   font's size from a block it draws, so the checks work with either font.

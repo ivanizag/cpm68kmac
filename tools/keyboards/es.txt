@@ -1,0 +1,57 @@
+# Spanish (Español), System 6.0.5
+# from KCHR 8 of the System, for the Plus keyboard (tools/kchr.py)
+name es
+# key plain shift caps caps+shift option option+shift
+key 00 a A A A å Å
+key 01 s S S S ß ﬁ
+key 02 d D D D ∂ ﬂ
+key 03 f F F F ƒ ‡
+key 04 h H H H ™ ·
+key 05 g G G G @ ‚
+key 06 z Z Z Z Ω „
+key 07 x X X X ≈ ‰
+key 08 c C C C © Â
+key 09 v V V V √ ◊
+key 0b b B B B ∫ <
+key 0c q Q Q Q œ Œ
+key 0d w W W W ∑ Ê
+key 0e e E E E æ Æ
+key 0f r R R R ® Á
+key 10 y Y Y Y ¥ Ë
+key 11 t T T T † È
+key 12 1 ¡ 1 ¡ ‘ ’
+key 13 2 ¿ 2 ¿ “ ”
+key 14 3 # 3 # £ Í
+key 15 4 $ 4 $ ¢ Î
+key 16 6 / 6 / § Ï
+key 17 5 % 5 % ∞ Ì
+key 18 = + = + ± Ó
+key 19 9 ( 9 ( Ÿ Ô
+key 1a 7 & 7 & | \
+key 1b - _ - _ – —
+key 1c 8 * 8 * ° 
+key 1d 0 ) 0 ) ≠ Ò
+key 1e [ { [ { | Ú
+key 1f o O O O ø Ø
+key 20 u U U U ¨* Û
+key 21 ´* º ´ º ª Ù
+key 22 i I I I ^* ı
+key 23 p P P P π ∏
+key 25 l L L L ¬ ˆ
+key 26 j J J J ∆ ˜
+key 27 ] } ] } ¶ ¯
+key 28 k K K K € ˘
+key 29 ñ Ñ Ñ Ñ ~* ˙
+key 2a ' " ' " < ·
+key 2b , ? , ? • ≥
+key 2c ; : ; : `* ¸
+key 2d n N N N > >
+key 2e m M M M µ ≤
+key 2f . ! . ! … ÷
+key 32 ç Ç Ç Ç « »
+# dead key, alone, then letter and result pairs
+dead ^ ^ aâ eê iî oô uû AÂ EÊ IÎ OÔ UÛ
+dead ` ` aà eè iì oò uù AÀ EÈ IÌ OÒ UÙ
+dead ~ ~ NÑ aã nñ oõ AÃ OÕ
+dead ´ ´ aá eé ií oó uú AÁ EÉ IÍ OÓ UÚ
+dead ¨ ¨ AÄ OÖ UÜ aä eë iï oö uü yÿ EË IÏ

@@ -9,14 +9,25 @@ the event record; the BIOS turns code and modifiers into a character with the
 1024-byte layout table generated here (format below, mirrored in bios.c and
 setup.c).  Characters are ISO 8859-1.
 
-Layouts are written in terms of the raw key codes of the US (domestic) Plus
-keyboard.  The Spanish Plus keyboard has exactly the US shape, with the same
-keys in the same places sending the same codes: only its keycaps differ
-(checked on a real one, and its layout below is copied from its keycaps).
-The British, German and French layouts were written for Apple's ISO
-keyboards, which have one key more, beside the left Shift ($0A): no Plus
-keyboard has been seen with it, so what is only on that key may be out of
-reach.
+Layouts are written in terms of the raw key codes of the Plus keyboard.
+Every country's Plus keyboard (M0110A) has the US shape, with the same keys
+in the same places sending the same codes: only the keycaps differ.  None
+has the key beside the left Shift ($0A) of Apple's later ISO keyboards.
+
+What each country's keycaps say comes from Apple's own System 6, in
+tools/keyboards/*.txt, taken out by tools/kchr.py: the System's KCHR resource
+(characters by key code and modifiers), with the keys moved about as its
+itlk resource says for keyboard type 11, the Plus.  That gives exactly the
+keycaps of a real Spanish Plus keyboard, key for key.  The System files:
+US 6.0.7 (KCHR 0), British 6.0.5 (KCHR 2) and Spanish 6.0.5 (KCHR 8) from
+archive.org's all-mac-os-system-6-disk-images, German 6.0.5 (KCHR 3) and
+French 6.0.4 (KCHR 1) from apple-mac-os-6-italiano-raccolta-di-mrgass.
+
+The US and Spanish layouts are written out below, and checked against those
+files.  The British, German and French ones are read from them, Option too,
+as ISO 8859-1: what it lacks is left out (Option then gives Control), the
+System 6 currency sign, which is now the euro, is the 8859-1 one, and dead ~
+is a plain ~, as only the dead keys ` ´ ^ ¨ fit the table.
 
 Modifiers: Command is Control.  In the US layout Option is Control too; in
 the others Option gives characters the keycaps do not have (@ \\ | and so
@@ -30,6 +41,7 @@ Layout table (1024 bytes):
     656 accent[4]: the character each dead key ($80-$83) types on its own
     660 compose: (dead, letter, result) byte triples, ended by a 0
 """
+import os
 import sys
 
 VIDEO = {'WHITE': 0, 'BLACK': 1}
@@ -65,51 +77,70 @@ def us():
             'intl': False, 'keys': keys}
 
 
-def iso(name, desc, changes, extra=()):
-    """A layout for the international keyboard: the US one with the keys
-    in changes (US key: plain, shift, option, option-shift; a dead key is
-    'DEAD' and its accent) replaced, and extra (virtual code: characters)
-    for the top left key, $32, and the extra one beside the left Shift, $0A."""
-    lay = us()
-    lay.update(name=name, desc=desc, optctl=False, intl=True)
-    k = lay['keys']
-    for key, chars in list(changes.items()) + list(extra):
-        c = [chars] if isinstance(chars, str) and len(chars) == 1 else list(chars)
-        c = [x if x != ' ' or key == ' ' else None for x in c]
-        k[POS[key] if isinstance(key, str) else key] = c + [None] * (4 - len(c))
-    return lay
+KEYFILES = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                        'keyboards')
+
+
+def apple(name):
+    """The keys of tools/keyboards/NAME.txt, made by tools/kchr.py: by key
+    code, plain, shift, caps, caps-shift, option, option-shift, as 8859-1
+    characters, 'DEAD' and the accent for a dead key, or None."""
+    def char(c):
+        if c == '--':
+            return None
+        if len(c) == 2 and c[1] == '*':
+            return 'DEAD' + c[0] if c[0] in DEAD else c[0]
+        c = {'€': '¤'}.get(c, c)  # System 6's $DB was the currency sign
+        try:
+            c.encode('latin-1')
+        except UnicodeEncodeError:
+            return None
+        return c
+
+    keys = {}
+    with open(os.path.join(KEYFILES, name + '.txt'), encoding='utf-8') as f:
+        for line in f:
+            w = line.split()
+            if w and w[0] == 'key':
+                keys[int(w[1], 16)] = [char(c) for c in w[2:8]]
+    return keys
+
+
+def fromfile(name, desc):
+    """A layout read whole from tools/keyboards: plain, shift, option and
+    option-shift."""
+    k = apple(name.lower())
+    keys = us()['keys']
+    for v, c in k.items():
+        keys[v] = [c[0], c[1], c[4], c[5]]
+    return {'name': name, 'desc': desc, 'optctl': False, 'intl': True,
+            'keys': keys}
 
 
 def uk():
-    """British, after Apple's British ISO layout.  Unverified."""
-    return iso('UK', 'British', {'3': ['3', '£', '#']},
-               [(0x32, '§±'), (0x0A, '`~')])
+    return fromfile('UK', 'British')
 
 
 def de():
-    """German, after Apple's German ISO layout.  Unverified."""
-    return iso('DE', 'German', {
-        'y': ['z', 'Z'], 'z': ['y', 'Y'],
-        '1': '1!¡', '2': '2"', '3': ['3', '§', '¶'], '4': '4$¢',
-        '5': '5%[', '6': '6&]', '7': ['7', '/', '|', '\\'], '8': '8({',
-        '9': '9)}', '0': '0=', '-': 'ß?', '=': ['DEAD´', 'DEAD`'],
-        '[': 'üÜ', ']': '+*±', ';': 'öÖ', "'": 'äÄ', '\\': "#'",
-        ',': ',;', '.': '.:', '/': '-_',
-        'l': 'lL@', 'n': 'nN~'},
-        [(0x32, ['DEAD^', '°']), (0x0A, '<>')])
+    return fromfile('DE', 'German')
 
 
 def fr():
-    """French, after Apple's French ISO layout.  Unverified."""
-    return iso('FR', 'French', {
-        'q': 'aA', 'w': 'zZ', 'a': 'qQ', 'z': 'wW', ';': 'mM', 'm': ',?',
-        '1': '&1', '2': 'é2', '3': '"3', '4': "'4", '5': '(5{[',
-        '6': '§6', '7': 'è7', '8': '!8', '9': 'ç9', '0': 'à0',
-        '-': ')°}]', '=': '-_',
-        '[': ['DEAD^', 'DEAD¨'], ']': '$*', "'": 'ù%', '\\': ['DEAD`', '£'],
-        ',': ';.', '.': [':', '/', None, '\\'], '/': '=+',
-        'l': ['l', 'L', None, '|'], 'n': 'nN~'},
-        [(0x32, '@#'), (0x0A, '<>')])
+    return fromfile('FR', 'French')
+
+
+def written(name, desc, changes):
+    """A layout written as the US one with the keys in changes (US key:
+    plain, shift, option, option-shift; a dead key is 'DEAD' and its
+    accent) replaced."""
+    lay = us()
+    lay.update(name=name, desc=desc, optctl=False, intl=True)
+    k = lay['keys']
+    for key, chars in changes.items():
+        c = [chars] if isinstance(chars, str) and len(chars) == 1 else list(chars)
+        c = [x if x != ' ' or key == ' ' else None for x in c]
+        k[POS[key]] = c + [None] * (4 - len(c))
+    return lay
 
 
 def es():
@@ -118,7 +149,7 @@ def es():
     Apple's (legacy) Spanish layout has them, Option-6, 7, G and Ñ; < >
     with Option on , and .; the dead keys the keycaps lack, ` ^ ¨, and ª
     beside ´ º."""
-    return iso('ES', 'Spanish', {
+    return written('ES', 'Spanish', {
         '`': 'çÇ',
         '1': '1¡', '2': '2¿', '3': '3#', '4': '4$', '5': '5%',
         '6': '6/\\', '7': '7&|', '8': '8*', '9': '9(', '0': '0)',
@@ -130,6 +161,11 @@ def es():
 
 
 LAYOUTS = [us(), uk(), de(), fr(), es()]
+
+# the keycaps of the written layouts are Apple's
+for lay in LAYOUTS[0], LAYOUTS[4]:
+    for v, c in apple(lay['name'].lower()).items():
+        assert lay['keys'][v][:2] == c[:2], (lay['name'], hex(v), c)
 
 COMPOSE = {'`': ('aeiouAEIOU', 'àèìòùÀÈÌÒÙ'),
            '´': ('aeiouyAEIOUY', 'áéíóúýÁÉÍÓÚÝ'),

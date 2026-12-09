@@ -1,0 +1,57 @@
+# German (Deutsch), System 6.0.5
+# from KCHR 3 of the System, for the Plus keyboard (tools/kchr.py)
+name de
+# key plain shift caps caps+shift option option+shift
+key 00 a A A A å Å
+key 01 s S S S ‚ €
+key 02 d D D D ∂ ˚
+key 03 f F F F ƒ Ï
+key 04 h H H H ª ﬂ
+key 05 g G G G © ﬁ
+key 06 y Y Y Y ¥ ‡
+key 07 x X X X ≈ ·
+key 08 c C C C ç Ç
+key 09 v V V V √ ◊
+key 0b b B B B ∫ ,
+key 0c q Q Q Q « »
+key 0d w W W W ∑ „
+key 0e e E E E ™ ‰
+key 0f r R R R ® ¸
+key 10 z Z Z Z Ω ˝
+key 11 t T T T † Á
+key 12 1 ! 1 ! ¡ @
+key 13 2 " 2 " “ ”
+key 14 3 § 3 § ¶ #
+key 15 4 $ 4 $ ¢ £
+key 16 6 & 6 & ] ^*
+key 17 5 % 5 % [ Í
+key 18 ´* `* ´* `* ' ˚
+key 19 9 ) 9 ) } Ï
+key 1a 7 / 7 / | \
+key 1b ß ? ß ? ¿ ˜
+key 1c 8 ( 8 ( { ¯
+key 1d 0 = 0 = ≠ 
+key 1e + * + * ± ˙
+key 1f o O O O ø Ø
+key 20 u U U U ¨* ⁄
+key 21 ü Ü Ü Ü • °
+key 22 i I I I ⁄ Û
+key 23 p P P P π ∏
+key 25 l L L L ¬ Ù
+key 26 j J J J º ı
+key 27 ä Ä Ä Ä æ Æ
+key 28 k K K K ∆ ˆ
+key 29 ö Ö Ö Ö œ Œ
+key 2a < > < > ≤ ≥
+key 2b , ; , ; ∞ ~*
+key 2c - _ - _ – —
+key 2d n N N N ~* ›
+key 2e m M M M µ ˘
+key 2f . : . : … ÷
+key 32 @ £ @ £ ‘ ’
+# dead key, alone, then letter and result pairs
+dead ^ ^ aâ eê iî oô uû AÂ EÊ IÎ OÔ UÛ
+dead ` ` aà eè iì oò uù AÀ EÈ IÌ OÒ UÙ
+dead ~ ~ AÃ OÕ NÑ aã nñ oõ
+dead ´ ´ aá eé ií oó uú AÁ EÉ IÍ OÓ UÚ
+dead ¨ ¨ AÄ EË IÏ OÖ UÜ YŸ aä eë iï oö uü yÿ
