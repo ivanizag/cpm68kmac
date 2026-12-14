@@ -44,6 +44,7 @@ PTABLE = 0x160              # the partition table in the boot block
 NPART = 6                   # C: to H:
 BOOTAREA = 128              # blocks: the boot block and CPM.SYS, 64K
 PROFILE5 = 9728             # the blocks of a 5MB ProFile
+PROFILE10 = 19456           # and of a 10MB one
 
 
 def boot(bootobj, sysfile, nmfile, out, tracks):

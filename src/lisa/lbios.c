@@ -631,8 +631,8 @@ REG BYTE *name;
         d->alvp = alvpf[h];
         cons_out('A' + ndsk);
         prints(": ProFile, ");
-        printd((WORD)((nb << sh) >> 11));
-        prints("M");
+        printd((WORD)((nb << sh) >> 1));
+        prints("K");
         if (*name) {
                 prints(", ");
                 for (nd = 0; nd < 16 && name[nd]; nd++)

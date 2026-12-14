@@ -31,7 +31,7 @@ W = ' 300'              # five seconds
 # name: (script, text the screen should have)
 CASES = {
     'drives': ('type=dir_readme.txt| 300',
-               ['C: ProFile, 16M, SYSTEM', 'H: ProFile, 16M, GAMES',
+               ['C: ProFile, 1704K, SYSTEM', 'H: ProFile, 2000K, GAMES',
                 'C>dir', 'C: README   TXT']),
     'hello80': ('type=com_hello|' + W * 2, ['Hello from the 8080']),
     'me': ('type=d:| 100 type=me_readme.txt|' + W * 2 + ' key=Apple+X 60 key=Apple+C' + W,
