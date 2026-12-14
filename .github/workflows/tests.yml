@@ -22,6 +22,14 @@ jobs:
       - name: Build izmac headless
         run: cd izmac && go build -o "$GITHUB_WORKSPACE/headless" ./frontend/headless
 
+      # and the Lisa's, izlisa, which downloads the Lisa boot ROM itself
+      - uses: actions/checkout@v4
+        with:
+          repository: ivanizag/izlisa
+          path: izlisa
+      - name: Build izlisa headless
+        run: cd izlisa && go build -o "$GITHUB_WORKSPACE/lisaheadless" ./frontend/headless
+
       # The Macintosh ROMs are Apple's and are not in this repository: the
       # Plus's, and the 128K's and the 512K's for the 400K disk.
       # tests/macrom.py downloads them the first time into ~/.cache/cpm68mac
@@ -58,6 +66,9 @@ jobs:
       - name: The 400K disk on the Macintosh 128K and 512K
         run: python3 tests/disk400.py --izmac ./headless
 
+      - name: CP/M on the Lisa 2
+        run: python3 tests/lisa.py --izlisa ./lisaheadless
+
       - name: Keep what the run left
         if: always()
         uses: actions/upload-artifact@v4
@@ -67,3 +78,4 @@ jobs:
             build/testrun
             build/selfhost
             build/disk400run
+            build/lisarun

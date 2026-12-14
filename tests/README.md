@@ -160,6 +160,29 @@ internal drive leaves it empty. The ROMs of the 128K and the 512K are
 downloaded and kept as the Plus's is ([macrom.py](macrom.py)). The cases leave their screens in
 `build/disk400run/NAME`.
 
+## The Lisa 2
+
+```
+tests/lisa.py --izlisa PATH/TO/headless [CASE...]
+```
+
+This checks `cpm68klisa.dc42` (`make lisa`) in
+[izlisa](https://github.com/ivanizag/izlisa), the Lisa 2 emulator, with its
+headless frontend (`go build -o headless ./frontend/headless` in izlisa, or
+set `IZLISA_HEADLESS`). Each case starts the Lisa from a copy of the
+diskette with a blank parameter memory and no ProFile, so the boot ROM
+starts the diskette by itself. It runs an izlisa script (`type=dir|`,
+`key=Apple+Z` and frame counts) and reads the screen back with
+[screen.py](screen.py), which reads its 9-pixel cells against the font the
+diskette was built with (`build/lisa/FONT.S`). The cases list
+the disk, copy a program with PIP and run the copy, then start again to see
+it is still there, write a file with ED (Apple-Z for Control-Z) and dump it,
+and start with 512K and 2MB to see the TPA follow the memory. The Lisa boot
+ROM is Apple's: izlisa downloads it from Bitsavers the first time, into
+`~/.cache/cpm68mac/lisa`. The boot ROM's memory test is slow, so a case takes
+some 40 emulated seconds; they run in parallel, in a few seconds, and leave
+their screens in `build/lisarun/NAME`.
+
 ## The software disk
 
 ```

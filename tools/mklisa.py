@@ -1,0 +1,92 @@
+#!/usr/bin/env python3
+"""The CP/M-68K diskette for the Lisa 2.
+
+  mklisa.py boot LBOOT.O CPM.SYS CPM.NM OUT.BIN TRACKS
+  mklisa.py dc42 IN.DSK OUT.DC42 NAME
+
+boot: the boot tracks, TRACKS of 8K.  LBOOT.O is the AS68 object of
+src/lisa/lboot.s (position independent), the 512-byte block the boot ROM
+loads; CPM.SYS, the RELOC'd system, follows it from the second block, text
+and data (the boot block clears the bss).  sysbase, syslen, bssadr and
+bsslen are patched into the boot block.  CPM.NM, the symbols of CPM.REL,
+says where _cpmend is (src/lisa/lbiosa.s), a long in the data that gets
+the end of the bss: the BIOS starts the TPA there.
+
+dc42: a 400K image, as cpmtools makes it, as a Disk Copy 4.2 image with
+the 12-byte tags of the Sony: those of the first block say it is a boot
+block (file id $AAAA, in bytes 4-5), or the boot ROM won't start it.
+The others are zero.  A Floppy Emu takes the image as it is.
+"""
+import struct, sys
+sys.path.insert(0, __file__.rsplit('/', 1)[0])
+import dri
+
+PARAMS = 2                  # sysbase, syslen, bssadr, bsslen in lboot.s,
+                            # after its first instruction, a short branch
+BOOTID = 0xaaaa
+TAG = 12
+BLOCKS = 800
+
+
+def boot(bootobj, sysfile, nmfile, out, tracks):
+    room = tracks * 8192
+    b = dri.parse(bootobj)
+    cpm = dri.parse(sysfile)
+    bb = bytearray(b['text'] + b['data'])
+    if len(bb) > 512:
+        raise SystemExit(f'boot block too big: {len(bb)} bytes')
+    bb += bytes(512 - len(bb))
+    if bb[0] != 0x60 or bb[1] == 0:
+        raise SystemExit('the boot block does not start with a short branch')
+    image = cpm['text'] + cpm['data']
+    syslen = (len(image) + 511) & ~511
+    image += bytes(syslen - len(image))
+    if 512 + syslen > room:
+        raise SystemExit(f'CP/M too big for the boot tracks: {syslen} bytes')
+    size = cpm['tsize'] + cpm['dsize'] + cpm['bsize']
+    base = cpm['entry']
+    at = [int(f[1], 16) for f in map(str.split, open(nmfile))
+          if f and f[0] == '_cpmend' and f[-1] == 'data']
+    if len(at) != 1 or image[at[0]:at[0] + 4] != bytes(4):
+        raise SystemExit(f'no _cpmend in the data of {nmfile}')
+    image = image[:at[0]] + struct.pack('>I', base + size) + image[at[0] + 4:]
+    bss = base + cpm['tsize'] + cpm['dsize']
+    struct.pack_into('>IIII', bb, PARAMS, base, syslen, bss, (cpm['bsize'] + 3) // 4)
+    data = bytes(bb) + image
+    open(out, 'wb').write(data + bytes(room - len(data)))
+    print(f'CP/M at {base:#x}..{base + size:#x} (text {cpm["tsize"]:#x} '
+          f'data {cpm["dsize"]:#x} bss {cpm["bsize"]:#x}), {syslen} bytes on disk, '
+          f'{room - 512 - syslen} to spare')
+
+
+def checksum(data):
+    s = 0
+    for i in range(0, len(data), 2):
+        s = (s + (data[i] << 8 | data[i + 1])) & 0xffffffff
+        s = (s >> 1 | s << 31) & 0xffffffff
+    return s
+
+
+def dc42(raw, out, name):
+    data = open(raw, 'rb').read()
+    if len(data) != BLOCKS * 512:
+        raise SystemExit(f'{raw}: not a 400K image')
+    tags = bytearray(BLOCKS * TAG)
+    struct.pack_into('>H', tags, 4, BOOTID)
+    n = name.encode('latin-1')[:63]
+    hdr = bytearray(84)
+    hdr[0] = len(n)
+    hdr[1:1 + len(n)] = n
+    # the checksum of the tags leaves out the first block's
+    struct.pack_into('>IIIIBBH', hdr, 64, len(data), len(tags), checksum(data),
+                     checksum(tags[TAG:]), 0, 2, 0x0100)
+    open(out, 'wb').write(bytes(hdr) + data + bytes(tags))
+
+
+if __name__ == '__main__':
+    if sys.argv[1:2] == ['boot'] and len(sys.argv) == 7:
+        boot(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5], int(sys.argv[6]))
+    elif sys.argv[1:2] == ['dc42'] and len(sys.argv) == 5:
+        dc42(sys.argv[2], sys.argv[3], sys.argv[4])
+    else:
+        raise SystemExit(__doc__)

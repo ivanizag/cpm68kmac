@@ -66,10 +66,38 @@ DISKFILES = $(B)/PIP.REL $(DIST)/DISK1/STAT.REL $(DIST)/DISK1/SD.REL \
 DISKTEXT =
 endif
 
+# make lisa, which is make LISA=1 cpm68klisa.dc42: CP/M for the Lisa 2, on
+# a 400K Sony diskette, as a Disk Copy 4.2 image with the tags the Lisa
+# boot ROM wants (tools/mklisa.py).  Its own boot block and BIOS
+# (src/lisa); CP/M goes low, at LISABASE, and the TPA runs from its end
+# up to the screen, whatever the memory.
+LISABASE = 2000
+ifeq ($(LISA),1)
+B        = build/lisa
+DISK     = cpm68klisa.dc42
+DISKFMT  = mac400
+DISKSIZE = 409600
+BOOTTRKS = 5
+DISKFILES = $(DIST)/DISK1/PIP.REL $(DIST)/DISK1/STAT.REL $(DIST)/DISK1/SD.REL \
+            $(DIST)/DISK1/INIT.REL $(DIST)/DISK1/DDT.REL $(DIST)/DISK1/DDT68000.68K \
+            $(DIST)/DISK3/ED.REL $(DIST)/DISK2/DUMP.REL \
+            $(DIST)/DISK4/MORE.REL $(DIST)/DISK4/FIND.REL
+DISKTEXT =
+# the console font: mda (the IBM MDA's, third_party/oldschool-pc-fonts),
+# lisa (the Lisa's own, downloaded), x11 or monaco (the Mac's, drawn 9
+# pixels wide), or a file: see tools/lisafont.py
+ifeq ($(origin FONT),file)
+FONT     = mda
+endif
+endif
+
 all: $(DISK)
 
 disk400:
 	$(MAKE) SMALL=1 cpm68k400.dsk
+
+lisa:
+	$(MAKE) LISA=1 cpm68klisa.dc42
 
 $(B)/.tools:
 	mkdir -p $(B)
@@ -98,8 +126,16 @@ else
 FONTFILE = $(FONT)
 endif
 
+ifeq ($(LISA),1)
+# the Lisa's, made by tools/lisafont.py, and remade on every run but
+# changed only when the font is
+$(B)/FONT.S: FORCE tools/lisafont.py $(filter %.s %.otb,$(FONTFILE)) $(B)/.tools
+	python3 tools/lisafont.py $(FONTFILE) > $@.new
+	cmp -s $@.new $@ && rm $@.new || mv $@.new $@
+else
 $(B)/FONT.S: FORCE $(FONTFILE) $(B)/.tools
 	cmp -s $(FONTFILE) $@ || cp $(FONTFILE) $@
+endif
 
 build/font/monaco.s: tools/mkmacfont.py tools/mkhd.py
 	mkdir -p build/font
@@ -110,9 +146,15 @@ $(B)/FONT.O: $(B)/FONT.S
 	$(M68) AS68.68K -l -u FONT.S
 	test -s $@
 
+ifeq ($(LISA),1)
+$(B)/KEYS.S: FORCE $(B)/.tools
+	python3 tools/lisakeys.py $(LAYOUT) $(VIDEO) > $@.new
+	cmp -s $@.new $@ && rm $@.new || mv $@.new $@
+else
 $(B)/KEYS.S: FORCE $(B)/.tools
 	python3 tools/mkkeys.py bios $(LAYOUT) $(VIDEO) > $@.new
 	cmp -s $@.new $@ && rm $@.new || mv $@.new $@
+endif
 
 # VERSION.S, the same way, when VERSION changes
 $(B)/VERSION.S: FORCE $(B)/.tools
@@ -188,6 +230,48 @@ $(B)/BOOT.O: src/boot/boot.s $(B)/.tools
 	$(M68) AS68.68K -p BOOT.S > BOOT.LST
 	test -s $@
 
+# The Lisa's: its BIOS and its boot block
+$(B)/LBIOS.O: src/lisa/lbios.c $(B)/.tools
+	cp $< $(B)/LBIOS.C
+	$(M68) CP68.68K LBIOS.C LBIOS.I
+	$(M68) C068.68K LBIOS.I LBIOS.1 LBIOS.2 LBIOS.3
+	$(M68) C168.68K LBIOS.1 LBIOS.2 LBIOS.S
+	$(M68) AS68.68K -l -u LBIOS.S
+	test -s $@
+
+$(B)/LBIOSA.O: src/lisa/lbiosa.s $(B)/.tools
+	cp $< $(B)/LBIOSA.S
+	$(M68) AS68.68K -l -u LBIOSA.S
+	test -s $@
+
+$(B)/LBOOT.O: src/lisa/lboot.s $(B)/.tools
+	cp $< $(B)/LBOOT.S
+	$(M68) AS68.68K -p LBOOT.S > LBOOT.LST
+	test -s $@
+
+ifeq ($(LISA),1)
+$(B)/CPM.SYS: $(B)/LBIOSA.O $(B)/LBIOS.O $(B)/FONT.O $(B)/KEYS.O $(B)/VERSION.O
+	rm -f $(B)/CPM.REL $@
+	$(M68) LO68.68K -r -ucpm -o CPM.REL CPMLIB LBIOSA.O LBIOS.O FONT.O KEYS.O VERSION.O CLIB
+	$(M68) NM68.68K CPM.REL > CPM.NM
+	-cd $(B) && m68 RELOC.REL -b$(LISABASE) CPM.REL CPM.SYS
+	test -s $@
+	python3 tools/dri.py info $@
+
+$(B)/BOOTTRK.BIN: tools/mklisa.py $(B)/LBOOT.O $(B)/CPM.SYS
+	python3 tools/mklisa.py boot $(B)/LBOOT.O $(B)/CPM.SYS $(B)/CPM.NM $@ $(BOOTTRKS)
+
+$(DISK): $(B)/BOOTTRK.BIN tools/diskdefs tools/mklisa.py $(DISKFILES)
+	rm -f $(B)/LISA.DSK
+	cd tools && mkfs.cpm -f $(DISKFMT) -b ../$(B)/BOOTTRK.BIN ../$(B)/LISA.DSK
+	for f in $(DISKFILES); do \
+	  n=$$(basename $$f .REL); n=$${n%.68K}.68K; \
+	  (cd tools && cpmcp -f $(DISKFMT) ../$(B)/LISA.DSK ../$$f 0:$$n) || exit 1; \
+	done
+	truncate -s $(DISKSIZE) $(B)/LISA.DSK
+	cd tools && cpmls -f $(DISKFMT) ../$(B)/LISA.DSK
+	python3 tools/mklisa.py dc42 $(B)/LISA.DSK $@ 'CP/M-68K for the Lisa'
+else
 # Link the BIOS with DRI's CCP+BDOS library, then fix it at CPMBASE
 $(B)/CPM.SYS: $(B)/BIOSA.O $(B)/BIOS.O $(B)/FONT.O $(B)/KEYS.O $(B)/VERSION.O
 	rm -f $(B)/CPM.REL $@
@@ -200,6 +284,7 @@ $(B)/CPM.SYS: $(B)/BIOSA.O $(B)/BIOS.O $(B)/FONT.O $(B)/KEYS.O $(B)/VERSION.O
 
 $(B)/BOOTTRK.BIN: tools/mkdisk.py $(B)/BOOT.O $(B)/CPM.SYS
 	python3 tools/mkdisk.py $(B)/BOOT.O $(B)/CPM.SYS $@ $(BOOTTRKS)
+endif
 
 # what was chosen for the disk, remade on every run but changed only when
 # the choice is, so that changing BASIC remakes the disk
@@ -288,6 +373,7 @@ $(ME)/ME.68K: $(ME)/MAIN.O $(ME)/ME.LIB $(ME)/BIOS.O
 	cd $(ME) && m68 LO68.68K -r -u_nofloat -o ME.68K S.O MAIN.O ME.LIB BIOS.O CLIB
 	test -s $@
 
+ifneq ($(LISA),1)
 $(DISK): $(B)/BOOTTRK.BIN tools/diskdefs $(DISKFILES) $(DISKTEXT) $(B)/SETUP.68K $(B)/EJECT.68K $(B)/DISKOPTS
 	rm -f $@.tmp
 	cd tools && mkfs.cpm -f $(DISKFMT) -b ../$(B)/BOOTTRK.BIN ../$@.tmp
@@ -301,6 +387,7 @@ $(DISK): $(B)/BOOTTRK.BIN tools/diskdefs $(DISKFILES) $(DISKTEXT) $(B)/SETUP.68K
 	truncate -s $(DISKSIZE) $@.tmp
 	mv $@.tmp $@
 	cd tools && cpmls -f $(DISKFMT) ../$@
+endif
 
 # A hard disk for a BlueSCSI (make hddiskmaker): System 6.0.8, downloaded,
 # and CP/M Disk Maker (src/maker/maker.s), a Mac application that writes the
@@ -423,9 +510,9 @@ $(SELFB): $(SELFSRC) $(SELFDATA) $(B)/BOOTTRK.BIN
 selfdisks: $(SELFA) $(SELFB)
 
 clean:
-	rm -rf build/sys build/sys400 build/font cpm68k400.dsk $(ME) $(TE) $(MK) $(DISK) $(HD) $(CPMHD) $(SOFTHD) $(TESTDISK) $(TESTHD) $(SELFA) $(SELFB)
+	rm -rf build/sys build/sys400 build/lisa build/font cpm68k400.dsk cpm68klisa.dc42 $(ME) $(TE) $(MK) $(DISK) $(HD) $(CPMHD) $(SOFTHD) $(TESTDISK) $(TESTHD) $(SELFA) $(SELFB)
 
-.PHONY: all disk400 clean hddiskmaker cpmhd softhd testdisk selfdisks FORCE
+.PHONY: all disk400 lisa clean hddiskmaker cpmhd softhd testdisk selfdisks FORCE
 # a target whose recipe fails is removed, so that a half-made file (LO68
 # writes its output even when symbols are missing) is not taken as done
 .DELETE_ON_ERROR:
