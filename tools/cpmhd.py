@@ -188,12 +188,13 @@ def add(disk, mb):
         f.truncate((total + n) * BLOCK)
 
 
-def floppyfiles(floppy):
-    """the files of user 0 of a CP/M floppy image: [(name, data)]"""
+def floppyfiles(floppy, fmt='mac800'):
+    """the files of user 0 of a CP/M floppy image: [(name, data)]; fmt is
+    its format in tools/diskdefs, mac400 for a raw 400K image"""
     here = os.path.dirname(os.path.abspath(__file__))
     work = tempfile.mkdtemp(prefix='cpmhd')
     try:
-        subprocess.run(['cpmcp', '-f', 'mac800', os.path.abspath(floppy), '0:*', work + '/'],
+        subprocess.run(['cpmcp', '-f', fmt, os.path.abspath(floppy), '0:*', work + '/'],
                        check=True, cwd=here)
         return [(x.upper(), open(os.path.join(work, x), 'rb').read())
                 for x in sorted(os.listdir(work))]
@@ -214,7 +215,13 @@ def image(disk, n, work):
     parts = partitions(disk)
     if n >= len(parts):
         raise SystemExit('%s: there is no CP/M partition %d' % (disk, n))
-    start, nblk = parts[n]
+    return part_image(disk, parts[n], work)
+
+
+def part_image(disk, part, work):
+    """as image, for the partition part, (first block, blocks), of a disk
+    with no partition map: the Lisa's ProFile (tools/mklisa.py)"""
+    start, nblk = part
     bls, used = geometry(nblk)
     # cpmtools 2.23 crashes on a format with no system tracks: it is
     # given one, made up, in front of the partition
@@ -229,11 +236,12 @@ def image(disk, n, work):
     return part, start
 
 
-def copyout(disk, n, user, name):
-    """a file of user area user of the CP/M partition n of disk, or None"""
+def copyout(disk, n, user, name, part=None):
+    """a file of user area user of the CP/M partition n of disk, or None;
+    part as for copyin"""
     work = tempfile.mkdtemp(prefix='cpmhd')
     try:
-        part, _ = image(disk, n, work)
+        part, _ = part_image(disk, part, work) if part else image(disk, n, work)
         out = os.path.join(work, 'out')
         r = subprocess.run(['cpmcp', '-f', 'cpmhd', part, '%d:%s' % (user, name.lower()),
                             out], cwd=work, capture_output=True)
@@ -242,12 +250,16 @@ def copyout(disk, n, user, name):
         shutil.rmtree(work, ignore_errors=True)
 
 
-def copyin(disk, n, items):
+def copyin(disk, n, items, part=None):
     """copy files into the CP/M partition n of disk: items are (user,
-    NAME.EXT, data)"""
+    NAME.EXT, data).  With part, (first block, blocks), into that partition
+    of a disk with no map, n left out"""
     work = tempfile.mkdtemp(prefix='cpmhd')
     try:
-        part, start = image(disk, n, work)
+        if part:
+            part, start = part_image(disk, part, work)
+        else:
+            part, start = image(disk, n, work)
         byuser = {}
         for user, name, data in items:
             d = os.path.join(work, 'u%d' % user)

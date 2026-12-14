@@ -2,6 +2,7 @@
 """Make a SCSI disk full of software for CP/M-68K on the Macintosh Plus.
 
     tools/mksoft.py OUT.HDA
+    tools/mksoft.py --lisa OUT.DC42
 
 Downloads the software, makes what has to be made (with the DRI tools under
 m68, as the build does), and writes a disk with six CP/M partitions, which
@@ -33,6 +34,13 @@ checked against the SHA-256 it had when this script was written.
 
 Run in the build container, with the boot disk, the DRI tools, EhBASIC and
 RUN80.68K made: make softhd does it.
+
+With --lisa it makes the same disk for the Lisa 2: a ProFile, as Disk Copy
+4.2 (tools/mklisa.py), whose six partitions are drives C: to H: there too,
+with the Lisa's CP/M in its boot area (build/lisa, make lisa).  The boot
+disk's programs are the Mac's but SETUP and EJECT, which are the Mac's
+own, and user area 10 of C: has the sources of the Lisa's CP/M.  make
+lisasoft does it.
 """
 import hashlib, io, os, shutil, subprocess, sys, textwrap, zipfile
 
@@ -40,6 +48,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import cpmhd, getsoft
 from getsoft import ROOT, SYS, fetch, member, dist, find_dist
+
+LISA = False                # making the Lisa's disk, a ProFile (--lisa)
+LSYS = os.path.join(ROOT, 'build', 'lisa')
+MACONLY = ('SETUP.68K', 'EJECT.68K')    # programs for the Mac alone
 
 RETRO = 'http://www.retroarchive.org/cpm/'
 DAVIDLY = ('https://raw.githubusercontent.com/davidly/m68/'
@@ -369,7 +381,11 @@ def unsqueeze(data):
 
 
 def floppy():
-    return dict(cpmhd.floppyfiles(os.path.join(ROOT, 'cpm68kmac.dsk')))
+    f = dict(cpmhd.floppyfiles(os.path.join(ROOT, 'cpm68kmac.dsk')))
+    if LISA:
+        for n in MACONLY:
+            del f[n]
+    return f
 
 
 def compile_c(name, source):
@@ -463,7 +479,7 @@ def drive_system():
     a.add('COM.68K', fetch('COM.68K'), 'COM.68K')
     a.add('HELLO.COM', getsoft.hello_com(), 'made',
           'an 8080 program that says hello, to try COM')
-    a.readme(README_SYSTEM)
+    a.readme(LISA_README_SYSTEM if LISA else README_SYSTEM)
     areas[0] = a
     for n in range(1, 10):
         d = Area('SYSTEM %d' % n, 'dri')
@@ -478,22 +494,38 @@ def drive_system():
             d.readme(readme)
         areas[n] = d
     s = Area('SYSTEM 10', 'm68dri')
-    for f, src in (('BIOS.C', 'src/bios/bios.c'), ('BIOSA.S', 'src/bios/biosa.s'),
-                   ('FONT.S', 'the font, made by tools/mkfont.py or tools/mkmacfont.py'),
-                   ('KEYS.S', 'the keyboard layouts, made by tools/mkkeys.py'),
-                   ('VERSION.S', 'the version shown at boot, made by tools/mkversion.py')):
-        s.add(f, cpmtext(open(os.path.join(SYS, f), 'rb').read()), 'project',
+    if LISA:
+        sysdir, bios = LSYS, (('LBIOS.C', 'src/lisa/lbios.c'),
+                              ('LBIOSA.S', 'src/lisa/lbiosa.s'),
+                              ('FONT.S', 'the font, made by tools/lisafont.py'),
+                              ('KEYS.S', 'the keyboard layout, made by tools/lisakeys.py'))
+        others = ('src/lisa/lboot.s', 'src/run80/run80.s')
+    else:
+        sysdir, bios = SYS, (('BIOS.C', 'src/bios/bios.c'), ('BIOSA.S', 'src/bios/biosa.s'),
+                             ('FONT.S', 'the font, made by tools/mkfont.py or tools/mkmacfont.py'),
+                             ('KEYS.S', 'the keyboard layouts, made by tools/mkkeys.py'))
+        others = ('src/setup/setup.c', 'src/eject/eject.c', 'src/run80/run80.s',
+                  'src/boot/boot.s')
+    for f, src in bios + (('VERSION.S', 'the version shown at boot, made by tools/mkversion.py'),):
+        s.add(f, cpmtext(open(os.path.join(sysdir, f), 'rb').read()), 'project',
               src + ', as built into CPM.SYS, in CP/M text')
-    for f in ('CPMLIB', 'CLIB', 'AS68SYMB.DAT',
-              'CP68.68K', 'C068.68K', 'C168.68K', 'AS68.68K', 'LO68.68K'):
-        s.add(f, open(os.path.join(SYS, f), 'rb').read())
+    for f in ('CPMLIB', 'CLIB', 'AS68SYMB.DAT'):
+        s.add(f, open(os.path.join(sysdir, f), 'rb').read())
+    # the Mac's are m68's, linked for its TPA at $7B00, which the Mac's
+    # TPA has room for; the Lisa's TPA is above CP/M, so it gets DRI's,
+    # which the loader relocates
+    for f in ('CP68', 'C068', 'C168', 'AS68', 'LO68'):
+        if LISA:
+            s.add(f + '.68K', open(find_dist(f + '.REL'), 'rb').read())
+        else:
+            s.add(f + '.68K', open(os.path.join(sysdir, f + '.68K'), 'rb').read())
     s.add('RELOC.68K', dist('DISK1/RELOC.REL'))
-    for f in ('src/setup/setup.c', 'src/eject/eject.c', 'src/run80/run80.s',
-              'src/boot/boot.s'):
+    for f in others:
         s.add(os.path.basename(f), cpmtext(open(os.path.join(ROOT, f), 'rb').read()),
               'project', f + ', in CP/M text')
-    s.add('MAKE.SUB', text(MAKE_SUB), 'made', 'the steps of the cpm68kmac Makefile')
-    s.readme(README_SOURCES)
+    s.add('MAKE.SUB', text(LISA_MAKE_SUB if LISA else MAKE_SUB), 'made',
+          'the steps of the cpm68kmac Makefile')
+    s.readme(LISA_README_SOURCES if LISA else README_SOURCES)
     areas[10] = s
     return areas
 
@@ -515,6 +547,21 @@ as68 -l -u -s c: -f c: keys.s
 as68 -l -u -s c: -f c: version.s
 lo68 -r -ucpm -o cpm.rel cpmlib biosa.o bios.o font.o keys.o version.o clib
 reloc -be8000 cpm.rel cpm.sys
+'''
+
+LISA_MAKE_SUB = '''cp68 lbios.c lbios.i
+c068 lbios.i lbios.1 lbios.2 lbios.3
+era lbios.i
+c168 lbios.1 lbios.2 lbios.s
+era lbios.1
+era lbios.2
+as68 -l -u -s c: -f c: lbios.s
+as68 -l -u -s c: -f c: lbiosa.s
+as68 -l -u -s c: -f c: font.s
+as68 -l -u -s c: -f c: keys.s
+as68 -l -u -s c: -f c: version.s
+lo68 -r -ucpm -o cpm.rel cpmlib lbiosa.o lbios.o font.o keys.o version.o clib
+reloc -b2000 cpm.rel cpm.sys
 '''
 
 README_SYSTEM = '''CP/M-68K SOFTWARE DISK
@@ -552,6 +599,13 @@ came (programs as .REL files: RELOC makes them .68K).  User area 10 holds
 the sources of this CP/M, to rebuild CPM.SYS: see its README.TXT.
 '''
 
+LISA_README_SYSTEM = (README_SYSTEM
+    .replace('This SCSI disk has six CP/M drives', 'This ProFile has six CP/M drives')
+    .replace('FIND SETUP EJECT ME TE', 'FIND ME TE')
+    .replace('the programs of the boot disk (see the main README)',
+             'the programs of the Mac\'s boot disk (see the main\n'
+             '            README), but SETUP and EJECT, which are the Mac\'s'))
+
 README_SOURCES = '''THE SOURCES OF CP/M-68K FOR THE MACINTOSH PLUS
 
 BIOS.C BIOSA.S FONT.S KEYS.S VERSION.S are the BIOS of the CP/M this disk
@@ -564,6 +618,21 @@ a disk is not done here: the build on a PC does that.
 SETUP.C EJECT.C RUN80.S BOOT.S are the sources of SETUP, EJECT, the
 CP/M-80 launcher of this disk and the Mac boot blocks.  The whole project
 is at https://github.com/ivanizag/cpm68kmac
+'''
+
+LISA_README_SOURCES = '''THE SOURCES OF CP/M-68K FOR THE LISA 2
+
+LBIOS.C LBIOSA.S FONT.S KEYS.S VERSION.S are the BIOS of the CP/M this
+disk was made for, with the font, keyboard layout and version it was built
+with.  SUBMIT MAKE compiles and links them with CPMLIB, DRI's BDOS and CCP,
+into CPM.SYS at $2000: the same file as the build makes, byte for byte.  It
+runs on C: (AS68 -s c: finds its AS68SYMB.DAT here, not in user area 0).
+Putting it on a disk is not done here: the build on a PC does that, and
+writes the end of CP/M into it for the BIOS (tools/mklisa.py).
+
+LBOOT.S RUN80.S are the sources of the Lisa's boot block and of the
+CP/M-80 launcher of this disk.  The whole project is at
+https://github.com/ivanizag/cpm68kmac
 '''
 
 
@@ -892,18 +961,43 @@ DRIVES = [
 
 
 def main():
-    if len(sys.argv) != 2:
+    global LISA
+    args = sys.argv[1:]
+    if args[:1] == ['--lisa']:
+        LISA = True
+        args = args[1:]
+    if len(args) != 1:
         sys.exit(__doc__.split('\n')[2].strip())
-    out = sys.argv[1]
+    out = args[0]
     drives = [(name, mb, make()) for name, mb, make in DRIVES]
-    cpmhd.new(out, [mb for name, mb, _ in drives],
-              (os.path.join(SYS, 'BOOTTRK.BIN'), os.path.join(SYS, 'HDBOOT.O')),
-              [name for name, mb, _ in drives])
     for n, (name, mb, areas) in enumerate(drives):
         for u, a in areas.items():
             a.sources('%s: (%s), user area %d' % (chr(ord('C') + n), name, u))
-        items = [(u, f, d) for u, a in sorted(areas.items()) for f, d in sorted(a.files.items())]
-        cpmhd.copyin(out, n, items)
+    every = [[(u, f, d) for u, a in sorted(areas.items()) for f, d in sorted(a.files.items())]
+             for _, _, areas in drives]
+    if LISA:
+        # a program linked to one place, without its relocation bits
+        # (601A, $FFFF after the header), loads only where the TPA has it:
+        # the Lisa's starts above CP/M
+        low = [f for items in every for u, f, d in items
+               if f.endswith('.68K') and d[:2] == b'\x60\x1a' and d[26:28] == b'\xff\xff'
+               and int.from_bytes(d[22:26], 'big') < 0x20000]
+        if low:
+            sys.exit('linked below the Lisa\'s TPA: ' + ' '.join(low))
+    if LISA:
+        import mklisa
+        blocks = mklisa.BOOTAREA + sum(cpmhd.blocks(mb) for _, mb, _ in drives)
+        mklisa.profile(out, os.path.join(LSYS, 'PROTRK.BIN'), blocks,
+                       [(name, cpmhd.blocks(mb), items)
+                        for (name, mb, _), items in zip(drives, every)],
+                       'CP/M-68K software')
+    else:
+        cpmhd.new(out, [mb for name, mb, _ in drives],
+                  (os.path.join(SYS, 'BOOTTRK.BIN'), os.path.join(SYS, 'HDBOOT.O')),
+                  [name for name, mb, _ in drives])
+        for n, items in enumerate(every):
+            cpmhd.copyin(out, n, items)
+    for n, ((name, mb, _), items) in enumerate(zip(drives, every)):
         size = sum(len(d) for _, _, d in items)
         print('%s: %-12s %3d files, %5dK of %dM' % (chr(ord('C') + n), name, len(items),
                                                    size // 1024, mb))

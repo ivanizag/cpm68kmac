@@ -36,3 +36,14 @@ runs `COM ZORK1`. COM emulates the 8080 but not the Z80, so Z80 programs
 are not included. Some 8080 programs did not run either, and are not on the
 disk: JRT Pascal, NEVADA EDIT, F83 Forth (which is linked for low memory),
 BASCOM and BDS C.
+
+## On the Lisa 2
+
+`./dmake lisasoft` builds `cpm68klisa_software.dc42`, the same disk for the
+Lisa 2: a ProFile, as a Disk Copy 4.2 image, with the same six drives, C: to
+H:, and the Lisa's CP/M in its first 64K, so the Lisa starts from it (see
+[CP/M-68K on the Lisa 2](lisa.md)). The programs are the same, but SETUP and
+EJECT, which are the Mac's own. In user area 10 of C:, the sources are the
+Lisa's BIOS, with DRI's C compiler, assembler and linker as they came: the
+Mac's, built for its TPA, do not load above the Lisa's CP/M. `SUBMIT MAKE`
+there rebuilds the Lisa's `CPM.SYS`, byte for byte the same too.

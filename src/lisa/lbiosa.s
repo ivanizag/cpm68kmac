@@ -21,8 +21,10 @@ ifr1	.equ	$1a		*   its interrupt flags: bit 1 CA1, a byte
 ora1	.equ	$2		*   port A, the byte, read clears CA1
 *
 *	_init: called by CPMLIB's entry point, before the CCP starts.
-*	Returns the default drive/user in D0 (0 = A:, user 0).
+*	Returns the default drive/user in D0 (0 = A:, user 0): C:, the
+*	first partition of the ProFile, when CP/M started from it.
 *
+	.globl	_bootdk
 _init:	lea	entry,a0
 	move.l	a0,trap3
 	lea	kbdint,a0
@@ -30,6 +32,7 @@ _init:	lea	entry,a0
 	move	#$2100,sr	* supervisor; the keyboard in, not level 1
 	jsr	_biosinit
 	clr.l	d0
+	move.w	_bootdk,d0
 	rts
 *
 _wboot:	clr.l	d0

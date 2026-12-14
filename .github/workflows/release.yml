@@ -8,9 +8,13 @@ name: release
 #   cpm68kmac.hda            a hard disk with only CP/M, bootable
 #   cpm68kmac_software.hda   the software disk, bootable
 #   cpm68kmac_diskmaker.hda  System 6.0.8 and CP/M Disk Maker, for a BlueSCSI
-# CP/M is built with the Monaco 9 font, taken from the System 6.0.8 the hard
-# disk downloads, and shows the tag at boot. The keyboard layout is the
-# Makefile's default.
+#   cpm68klisa_floppy.dc42   CP/M for the Lisa 2, on a 400K diskette
+#   cpm68klisa_profile.dc42  the same, on a 5MB ProFile
+#   cpm68klisa_software.dc42 the software disk, on a ProFile, for the Lisa 2
+# The Mac's CP/M is built with the Monaco 9 font, taken from the System
+# 6.0.8 the hard disk downloads, the Lisa's with its default, the IBM MDA
+# font; both show the tag at boot. The keyboard layout is the Makefile's
+# default.
 
 on:
   push:
@@ -36,10 +40,16 @@ jobs:
           path: |
             build/cache
             build/soft/cache
-          key: release-downloads-${{ hashFiles('tools/mkhd.py', 'tools/getsoft.py', 'tools/mksoft.py') }}
+          key: release-downloads-${{ hashFiles('tools/mkhd.py', 'tools/getsoft.py', 'tools/mksoft.py', 'tools/lisafont.py') }}
           restore-keys: release-downloads-
 
-      - name: Build the disk images
+      # the Lisa's first: its software disk takes the programs of the Mac's
+      # boot floppy, whatever its font, which the Mac's build then makes
+      # again with Monaco
+      - name: Build the Lisa's disk images
+        run: ./dmake VERSION="$GITHUB_REF_NAME" lisa lisasoft
+
+      - name: Build the Mac's disk images
         run: ./dmake FONT=monaco VERSION="$GITHUB_REF_NAME" cpm68kmac.dsk disk400 cpmhd softhd hddiskmaker
 
       - name: Create the draft release
@@ -48,4 +58,5 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" --draft --verify-tag \
             --title "$GITHUB_REF_NAME" --generate-notes \
-            cpm68kmac.dsk cpm68kmac_400.dsk cpm68kmac.hda cpm68kmac_software.hda cpm68kmac_diskmaker.hda
+            cpm68kmac.dsk cpm68kmac_400.dsk cpm68kmac.hda cpm68kmac_software.hda cpm68kmac_diskmaker.hda \
+            cpm68klisa_floppy.dc42 cpm68klisa_profile.dc42 cpm68klisa_software.dc42

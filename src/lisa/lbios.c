@@ -22,7 +22,6 @@
 
 /* asm glue in lbiosa.s */
 extern WORD kbdget(), fdrw(), fdcmd(), fdinit(), prorw(), beep();
-extern BYTE protag[];     /* the tag of the last ProFile block read */
 
 extern LONG cpmbase;
 extern WORD font[];     /* FONT.S, made by tools/lisafont.py */
@@ -474,24 +473,31 @@ LONG cfginfo()
 }
 
 /************************************************************************/
-/*      Disks: the Sony drive, 400K, through the floppy controller,    */
-/*      and the ProFile, on the parallel port.  A: is the one CP/M was  */
-/*      started from, B: the other.  A CP/M track is 16 blocks of 512   */
-/*      bytes, 64 sectors of 128.  The diskette's format is that of the */
-/*      Macintosh 128K's 400K disk, tracks 0-4 the boot block and CP/M; */
-/*      the ProFile's has 4K blocks, tracks 0-7 for the boot block and  */
-/*      CP/M, and as many tracks as the drive has.  The tag of the      */
-/*      first block of either says it starts the Lisa.                  */
+/*      Disks: A: is the Sony drive, 400K, through the floppy           */
+/*      controller; B: is none, the Lisa 2 has one drive.  C: to H: are */
+/*      the CP/M partitions of the ProFile, on the parallel port, as    */
+/*      the SCSI ones of the Mac: the table at PTABLE of its block 0,   */
+/*      the boot block, says where they are.  Started from the ProFile, */
+/*      CP/M starts on C:.  A CP/M track is 16 blocks of 512 bytes, 64  */
+/*      sectors of 128.  The diskette's format is that of the Macintosh */
+/*      128K's 400K disk, tracks 0-4 the boot block and CP/M, the first */
+/*      block's tag saying it starts the Lisa.  A partition's format is */
+/*      that of a Mac SCSI partition of its size (tools/cpmhd.py).      */
 /************************************************************************/
 
-#define NDSK    2
+#define NFLOP   2       /* A: and B: */
+#define NPART   6       /* C: to H: */
+#define NDSK    (NFLOP + NPART)
 #define TRKSZ   8192L
 #define BOOTID  0xaaaa  /* the file id of the boot block's tag */
-#define FLOPPY  0       /* the devices */
-#define PROFILE 1
 #define BOOTDVCE (*(BYTE *)0x1b3)       /* the ROM's: 1 the Sony; 2, or 0
                                            on a Lisa 2, the ProFile */
-#define PROBLKS 32768   /* a ProFile's blocks we use at most: 16MB */
+#define PTABLE  0x160   /* the partition table in the ProFile's block 0:
+                           "CPMDRVS!", a word the count, a word 0, then
+                           for each the first block, the blocks (longs)
+                           and a name of 16 bytes */
+#define PMAXB   4096    /* CP/M blocks of a partition, at most */
+#define PDIR    1024    /* directory entries */
 
 struct dpb {
         WORD    spt;
@@ -519,21 +525,19 @@ struct dph {
 /*                         spt bsh blm exm  -  dsm  drm  al0  al1 cks off */
 /* 400K: 800 blocks, 50 tracks, 0-4 for the boot block and CP/M */
 struct dpb dpbfl =      {  64,  4, 15,  1,  0, 179,  63, 0x80,  0, 16,  5 };
-/* the ProFile: 4K blocks, 1024 directory entries, tracks 0-7 for the
-   boot block and CP/M; dsm is set from the drive's size, 1199 for 5MB */
-struct dpb dpbpf =      {  64,  5, 31,  1,  0,1199,1023, 0xff,  0,  0,  8 };
 
 BYTE    dirbuf[128];
 BYTE    csvfl[16];
 BYTE    alvfl[24];
-BYTE    alvpf[PROBLKS / 64];
+BYTE    alvpf[NPART][PMAXB / 8];
 
 struct dph dphtab[NDSK] = {
         { 0L, {0, 0, 0}, dirbuf, &dpbfl, csvfl, alvfl },
-        { 0L, {0, 0, 0}, dirbuf, &dpbpf, csvfl, alvpf },
 };
-WORD    dskdev[NDSK] = { FLOPPY, PROFILE };     /* the device of a drive */
-WORD    pfknown;       /* the ProFile's size is known */
+struct dpb pfdpb[NPART];        /* the partitions: their formats, */
+LONG    pfbase[NPART];          /*   their first blocks */
+WORD    ndsk = NFLOP;           /* the drives there are */
+WORD    bootdk;                 /* where CP/M starts: A:, or C: */
 
 WORD    setdsk, settrk, setsec;
 BYTE    *setdma;
@@ -574,8 +578,9 @@ REG BYTE *buf;
         for (i = 0; i < n; i++, b++, buf += 512) {
                 id = b == 0 ? (LONG)BOOTID : 0L;
                 for (tries = 0; ; tries++) {
-                        if (dskdev[dsk] == PROFILE) {
-                                if (prorw((LONG)wr, (LONG)b, buf, id) == 0)
+                        if (dsk >= NFLOP) {
+                                if (prorw((LONG)wr, pfbase[dsk - NFLOP] +
+                                    ((LONG)trk << 4) + blk + i, buf, 0L) == 0)
                                         break;
                         } else if (fdrw((LONG)wr, trksec(b), buf, id) == 0)
                                 break;
@@ -585,35 +590,83 @@ REG BYTE *buf;
         return 1;
 }
 
-/* the ProFile's size, from its spare table, the block $FFFFFF: the name
-   ("PROFILE" and the rest of 13 bytes), the device number (3), the
-   firmware (2), then the blocks (3).  Where the table starts, in the tag
-   or in the data, is looked for; a drive that answers no table is taken
-   for 5MB.  Returns 0 if there is no drive, or it does not answer. */
-BYTE    spare[532];     /* the spare table: tag and data */
-
-prosize()
+/* a partition of the ProFile: a drive, in the format of a Mac SCSI
+   partition of its size (hdadd in src/bios/bios.c): 4K blocks up to 16M,
+   8K up to 32M, 16K up to 64M, 1024 directory entries */
+pfadd(start, nblk, name)
+LONG start, nblk;
+REG BYTE *name;
 {
-        REG BYTE *p;
-        REG LONG n;
-        REG WORD i;
+        REG struct dpb *p;
+        REG struct dph *d;
+        REG WORD h, sh, nd;
+        REG LONG nb;
 
-        if (prorw(0L, 0xffffffL, &spare[20], 0L) != 0) return 0;
-        for (i = 0; i < 20; i++) spare[i] = protag[i];
-        n = 9728;
-        for (p = spare; p < &spare[532 - 21]; p++)
-                if (p[0] == 'P' && p[1] == 'R' && p[2] == 'O' &&
-                    p[3] == 'F' && p[4] == 'I' && p[5] == 'L' && p[6] == 'E') {
-                        n = ((LONG)(p[18] & 0xff) << 16) |
-                            ((LONG)(p[19] & 0xff) << 8) | (LONG)(p[20] & 0xff);
-                        break;
-                }
-        if (n > PROBLKS) n = PROBLKS;
-        if (n < 16 * 16) return 0;
-        /* 4K blocks after the 8 tracks of the boot block and CP/M */
-        dpbpf.dsm = (WORD)((n / 16 - 8) * 2 - 1);
-        pfknown = 1;
-        return 1;
+        if (ndsk >= NDSK) return;
+        nblk &= ~15L;                   /* whole tracks */
+        sh = 3;                         /* 4K blocks: 8 of 512 */
+        while (sh < 5 && (nblk >> sh) > PMAXB) sh++;
+        nb = nblk >> sh;
+        if (nb > PMAXB) nb = PMAXB;     /* the first 64M */
+        if (nb < 64L) return;           /* too small for anything */
+        h = ndsk - NFLOP;
+        pfbase[h] = start;
+        p = &pfdpb[h];
+        p->spt = 64;
+        p->bsh = sh + 2;
+        p->blm = (1 << (sh + 2)) - 1;
+        p->exm = nb > 256L ? (1 << (sh - 2)) - 1 : (1 << (sh - 1)) - 1;
+        p->dsm = nb - 1;
+        p->drm = PDIR - 1;
+        nd = (PDIR / 16) >> sh;         /* directory blocks: 8, 4 or 2 */
+        p->al0 = 0xff00 >> nd;
+        p->al1 = 0;
+        p->cks = 0;
+        p->off = 0;
+        d = &dphtab[ndsk];
+        d->xltp = 0L;
+        d->dirbufp = dirbuf;
+        d->dpbp = p;
+        d->csvp = csvfl;
+        d->alvp = alvpf[h];
+        cons_out('A' + ndsk);
+        prints(": ProFile, ");
+        printd((WORD)((nb << sh) >> 11));
+        prints("M");
+        if (*name) {
+                prints(", ");
+                for (nd = 0; nd < 16 && name[nd]; nd++)
+                        cons_out(name[nd] >= ' ' && name[nd] < 0x7f ? name[nd] : '?');
+        }
+        prints("\r\n");
+        ndsk++;
+}
+
+/* the partitions of the ProFile, from the table in its block 0, at the
+   cold boot.  No drive, or no table, no partitions. */
+BYTE    problk[512];
+
+/* a long at p, which may be at an odd address */
+LONG getl(p)
+REG BYTE *p;
+{
+        return ((LONG)(p[0] & 0xff) << 24) | ((LONG)(p[1] & 0xff) << 16) |
+            ((LONG)(p[2] & 0xff) << 8) | (LONG)(p[3] & 0xff);
+}
+
+pfscan()
+{
+        REG BYTE *t;
+        REG WORD n, i;
+
+        if (prorw(0L, 0L, problk, 0L) != 0) return;
+        t = &problk[PTABLE];
+        if (t[0] != 'C' || t[1] != 'P' || t[2] != 'M' || t[3] != 'D' ||
+            t[4] != 'R' || t[5] != 'V' || t[6] != 'S' || t[7] != '!') return;
+        n = ((t[8] & 0xff) << 8) | (t[9] & 0xff);
+        t += 12;
+        for (i = 0; i < n && i < NPART; i++, t += 24)
+                pfadd(getl(t), getl(&t[4]), &t[8]);
 }
 
 /* write back the dirty blocks of a track buffer, a run at a time */
@@ -731,8 +784,7 @@ WORD dsk, flags;
 {
         REG WORD i;
 
-        if (dsk < 0 || dsk >= NDSK) return 0L;
-        if (dskdev[dsk] == PROFILE && !pfknown && !prosize()) return 0L;
+        if (dsk != 0 && (dsk < NFLOP || dsk >= ndsk)) return 0L;
         setdsk = dsk;
         if (!(flags & 1))
                 for (i = 0; i < NBUF; i++)
@@ -751,7 +803,7 @@ WORD dsk;
 {
         REG WORD i;
 
-        if (dsk < 0 || dsk >= NDSK || dskdev[dsk] != FLOPPY) return -1L;
+        if (dsk != 0) return -1L;
         for (i = 0; i < NBUF; i++)
                 if (tbval[i] && tbdsk[i] == dsk) {
                         flush1(i);
@@ -806,14 +858,6 @@ biosinit()
         memtab.tpalen = hi - lo;
 
         cfgsys = cpmbase;
-        if (BOOTDVCE != 1) {    /* started from the ProFile: it is A: */
-                dskdev[0] = PROFILE;
-                dskdev[1] = FLOPPY;
-                dphtab[0].dpbp = &dpbpf;
-                dphtab[0].alvp = alvpf;
-                dphtab[1].dpbp = &dpbfl;
-                dphtab[1].alvp = alvfl;
-        }
         scrn = (BYTE *)(SCRNBASE + (LONG)YOFF * RB);
         clrscr();
         initdsks();
@@ -827,8 +871,9 @@ biosinit()
         printd((WORD)(memtab.tpalen >> 10));
         prints("K\r\n");
         prints("The Apple key is Control, ESC is Clear or Apple-[\r\n");
-        if (dskdev[0] == PROFILE)
-                prints("Started from the ProFile: it is A:, the diskette B:\r\n");
+        pfscan();
+        /* started from the ProFile: on its first drive */
+        if (BOOTDVCE != 1 && ndsk > NFLOP) bootdk = NFLOP;
 }
 
 /************************************************************************/

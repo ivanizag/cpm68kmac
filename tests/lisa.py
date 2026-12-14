@@ -34,7 +34,7 @@ PROFILE = os.path.join(ROOT, 'cpm68klisa_profile.dc42')
 ROMNAME = 'lisa_boot_rom_h.bin'
 
 BANNER = 'CP/M-68K 1.3 for the Lisa 2'
-FROMPRO = 'Started from the ProFile: it is A:, the diskette B:'
+PRO = 'C: ProFile, 4M, CP/M-68K'      # its partition, listed at boot
 FL = 'RW, FREE SPACE:       118K'       # the diskette, as built
 PF = 'RW, FREE SPACE:     4,516K'       # the ProFile, as built
 
@@ -49,7 +49,7 @@ def case(script, expect, then=None, ram=1024, disks='floppy', pram='blank'):
 
 CASES = {
     'boot': case('type=dir| 300 type=stat| 600',
-                 [BANNER, 'Memory 1024K, TPA 929K', 'A: PIP      68K', 'A: ' + FL]),
+                 [BANNER, 'Memory 1024K, TPA 926K', 'A: PIP      68K', 'A: ' + FL]),
     # writes: PIP copies a program, which runs; started again, it is there
     'pip': case('type=pip_x.68k=stat.68k| 900 type=x| 600',
                 ['A: X        68K', 'A: RW, FREE SPACE:        90K'],
@@ -59,31 +59,32 @@ CASES = {
                'key=Apple+Z 100 type=e| 400 type=dump_t.txt| 400',
                ['4865 6C6C 6F20 6672 6F6D 2045 440D']),
     # the TPA runs up to the screen, whatever the memory
-    '512k': case('type=stat| 600', [BANNER, 'Memory 512K, TPA 417K', 'A: ' + FL],
+    '512k': case('type=stat| 600', [BANNER, 'Memory 512K, TPA 414K', 'A: ' + FL],
                  ram=512),
-    '2m': case('type=stat| 600', [BANNER, 'Memory 2048K, TPA 1953K', 'A: ' + FL],
+    '2m': case('type=stat| 600', [BANNER, 'Memory 2048K, TPA 1950K', 'A: ' + FL],
                ram=2048),
-    # no ProFile: B: is no drive
-    'nob': case('type=stat_b:| 300 type=a| 300',
-                ['CP/M Disk select error on drive B']),
-    # started from the ProFile, A:
+    # no ProFile: B: (the Lisa 2 has one drive) and C: are no drives
+    'nob': case('type=stat_b:| 300 type=a| 300 type=stat_c:| 300 type=a| 300',
+                ['CP/M Disk select error on drive B',
+                 'CP/M Disk select error on drive C']),
+    # started from the ProFile: its partition is C:, and CP/M starts there
     'profile': case('type=dir| 300 type=stat| 600',
-                    [BANNER, FROMPRO, 'A: PIP      68K', 'A: ' + PF],
+                    [BANNER, PRO, 'C>dir', 'C: DDT      68K', 'PIP      68K', 'C: ' + PF],
                     disks='profile'),
     # writes on the ProFile, there after starting again
     'propip': case('type=pip_x.68k=stat.68k| 900 type=x| 600',
-                   ['A: X        68K', 'A: RW, FREE SPACE:     4,488K'],
+                   ['C: X        68K', 'C: RW, FREE SPACE:     4,488K'],
                    then='type=dir_x.68k| 300 type=x| 600', disks='profile'),
-    # from the ProFile, the diskette is B:
-    'profileb': case('type=stat_b:| 600 type=dir_b:| 600',
-                     [FROMPRO, 'B: ' + FL, 'B: PIP      68K'], disks='both'),
-    # from the diskette, the ProFile is B:, and written
-    'floppypro': case('type=pip_b:x.68k=stat.68k| 900 type=b:x| 600',
-                      ['A: ' + FL, 'B: RW, FREE SPACE:     4,488K'],
-                      then='type=dir_b:x.68k| 300 type=b:x| 600', disks='both',
+    # from the ProFile, the diskette is A:
+    'profilea': case('type=stat_a:| 600 type=dir_a:| 600',
+                     [PRO, 'A: ' + FL, 'A: PIP      68K'], disks='both'),
+    # from the diskette, the ProFile is C:, and written
+    'floppypro': case('type=pip_c:x.68k=stat.68k| 900 type=c:x| 600',
+                      [PRO, 'A: ' + FL, 'C: RW, FREE SPACE:     4,488K'],
+                      then='type=dir_c:x.68k| 300 type=c:x| 600', disks='both',
                       pram='sony'),
     # a parameter memory of zeros: device 0, the ProFile, 0 in BOOTDVCE
-    'device0': case('type=stat| 600', [FROMPRO, 'A: ' + PF],
+    'device0': case('type=stat| 600', [PRO, 'C: ' + PF],
                     disks='profile', pram='zero'),
 }
 

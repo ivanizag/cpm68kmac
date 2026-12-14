@@ -183,11 +183,11 @@ diskette was built with (`build/lisa/FONT.S`). The cases:
 - from the diskette: list it, copy a program with PIP and run the copy,
   then start again to see it is still there; write a file with ED (Apple-Z
   for Control-Z) and dump it; start with 512K and 2MB to see the TPA follow
-  the memory; select B: with no ProFile, a select error;
-- from the ProFile: list it, see it is A:; copy a program with PIP, run it
-  and find it after starting again; read the diskette as B:; start from it
-  with a parameter memory of zeros;
-- from the diskette with a ProFile there: copy onto B:, the ProFile, run
+  the memory; select B: and C: with no ProFile, select errors;
+- from the ProFile: list it, see it is C: and CP/M starts there; copy a
+  program with PIP, run it and find it after starting again; read the
+  diskette as A:; start from it with a parameter memory of zeros;
+- from the diskette with a ProFile there: copy onto C:, the ProFile, run
   the copy from there, and find it after starting again.
 
 The Lisa boot
@@ -195,6 +195,20 @@ ROM is Apple's: izlisa downloads it from Bitsavers the first time, into
 `~/.cache/cpm68mac/lisa`. The boot ROM's memory test is slow, so a case takes
 some 40 emulated seconds; they run in parallel, in a few seconds, and leave
 their screens in `build/lisarun/NAME`.
+
+```
+tests/lisasoft.py --izlisa PATH/TO/headless [--make] [CASE...]
+```
+
+This checks `cpm68klisa_software.dc42` (`make lisasoft`) as
+[softhd.py](softhd.py) checks the Mac's: each case starts the Lisa from the
+software ProFile alone, runs a program on one of its drives, C: to H:, and
+reads the screen back. The cases: the drives listed at boot, COM's 8080
+hello, ME, the C compiler on a sieve, EhBASIC, MBASIC, WordStar saving a
+file, dBASE II, Zork I and a BASIC game. `--make` also runs `SUBMIT MAKE` in
+user area 10 of C: and compares the `CPM.SYS` it made with
+`build/lisa/CPM.SYS`, reading the partition with cpmtools in the build
+container. They leave their screens in `build/lisasoftrun/NAME`.
 
 ## The software disk
 
