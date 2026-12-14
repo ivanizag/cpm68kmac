@@ -9,7 +9,11 @@ that draws the console directly into the screen memory. On the Mac it
 relies on the ROM for the disks and the keyboard; on the Lisa it drives the
 floppy controller, the ProFile and the keyboard itself.
 
-<img src="doc/images/boot.png" width="512" alt="CP/M-68K started from a floppy on a Macintosh Plus, in the Monaco font, after DIR and STAT"><img src="doc/images/lisa.png" width="360" alt="CP/M-68K started from a diskette on a Lisa 2, in the IBM MDA font, after DIR and STAT">
+### Macintosh Plus
+<img src="doc/images/boot.png" width="512" alt="CP/M-68K started from a floppy on a Macintosh Plus, in the Monaco font, after DIR and STAT">
+
+### Lisa 2
+<img src="doc/images/lisa.png" width="360" alt="CP/M-68K started from a diskette on a Lisa 2, in the IBM MDA font, after DIR and STAT">
 
 Use of AI: most of the code has been written by Opus 5.5 under Claude Code.
 
