@@ -114,8 +114,10 @@ it too.
 `build/lisa`, from the Lisa's own boot block and BIOS in `src/lisa`.
 `VERSION` applies to it, and `LAYOUT` has only `US` there. `FONT` is `mda`
 by default, the IBM MDA font, and can be `lisa`, the Lisa's own, which the
-build downloads (see [the fonts](lisa.md#building-and-running-it)). See
-[CP/M-68K on the Lisa 2](lisa.md).
+build downloads (see [the fonts](lisa.md#building-and-running-it)).
+`./dmake lisasoft` builds `cpm68klisa_software.dc42`, the software disk on a
+ProFile for the Lisa (see [The software disk](software-disk.md#on-the-lisa-2)).
+See [CP/M-68K on the Lisa 2](lisa.md).
 
 ### Other targets
 

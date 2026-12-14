@@ -273,22 +273,16 @@ $(DISK): $(B)/BOOTTRK.BIN tools/diskdefs tools/mklisa.py $(DISKFILES)
 	cd tools && cpmls -f $(DISKFMT) ../$(B)/LISA.DSK
 	python3 tools/mklisa.py dc42 $(B)/LISA.DSK $@ 'CP/M-68K for the Lisa'
 
-# the ProFile, 5MB: the same boot block and CP/M, in 8 tracks, and the
-# same programs
+# the ProFile, 5MB: the same boot block and CP/M, in 64K, then one CP/M
+# partition, C:, with the same programs (tools/mklisa.py)
 PROTRKS  = 8
 $(B)/PROTRK.BIN: tools/mklisa.py $(B)/LBOOT.O $(B)/CPM.SYS
 	python3 tools/mklisa.py boot $(B)/LBOOT.O $(B)/CPM.SYS $(B)/CPM.NM $@ $(PROTRKS)
 
-cpm68klisa_profile.dc42: $(B)/PROTRK.BIN tools/diskdefs tools/mklisa.py $(DISKFILES)
-	rm -f $(B)/PROFILE.DSK
-	cd tools && mkfs.cpm -f profile -b ../$(B)/PROTRK.BIN ../$(B)/PROFILE.DSK
-	for f in $(DISKFILES); do \
-	  n=$$(basename $$f .REL); n=$${n%.68K}.68K; \
-	  (cd tools && cpmcp -f profile ../$(B)/PROFILE.DSK ../$$f 0:$$n) || exit 1; \
-	done
-	truncate -s $$((9728 * 512)) $(B)/PROFILE.DSK
-	cd tools && cpmls -f profile ../$(B)/PROFILE.DSK
-	python3 tools/mklisa.py profile $(B)/PROFILE.DSK $@ 'CP/M-68K ProFile'
+cpm68klisa_profile.dc42: $(B)/PROTRK.BIN tools/mklisa.py tools/cpmhd.py $(DISKFILES)
+	python3 tools/mklisa.py profile $@ $(B)/PROTRK.BIN 9728 CP/M-68K \
+	  $(foreach f,$(DISKFILES),$(patsubst %.REL,%.68K,$(notdir $(f)))=$(f))
+
 else
 # Link the BIOS with DRI's CCP+BDOS library, then fix it at CPMBASE
 $(B)/CPM.SYS: $(B)/BIOSA.O $(B)/BIOS.O $(B)/FONT.O $(B)/KEYS.O $(B)/VERSION.O
@@ -452,6 +446,21 @@ $(SOFTHD): tools/mksoft.py tools/getsoft.py tools/cpmhd.py $(DISK) $(B)/RUN80.68
 
 softhd: $(SOFTHD)
 
+# The same software for the Lisa 2, on a ProFile (make lisasoft): the six
+# partitions are C: to H: there too, and the Lisa's CP/M is in the boot
+# area.  The programs come from the Mac's build, the system from the
+# Lisa's.
+LISASOFT = cpm68klisa_software.dc42
+
+lisasoft:
+	$(MAKE) LISA=1 build/lisa/PROTRK.BIN
+	$(MAKE) $(LISASOFT)
+
+$(LISASOFT): tools/mksoft.py tools/getsoft.py tools/cpmhd.py tools/mklisa.py $(DISK) \
+             $(B)/RUN80.68K $(B)/EHBASIC.68K build/lisa/PROTRK.BIN
+	python3 tools/mksoft.py --lisa $@.tmp
+	mv $@.tmp $@
+
 cpmhd: $(CPMHD)
 
 # The test suite: TESTS.68K on a copy of the system disk.  tests/run.py
@@ -528,9 +537,9 @@ $(SELFB): $(SELFSRC) $(SELFDATA) $(B)/BOOTTRK.BIN
 selfdisks: $(SELFA) $(SELFB)
 
 clean:
-	rm -rf build/sys build/sys400 build/lisa build/font cpm68kmac_400.dsk cpm68klisa_floppy.dc42 cpm68klisa_profile.dc42 $(ME) $(TE) $(MK) $(DISK) $(HD) $(CPMHD) $(SOFTHD) $(TESTDISK) $(TESTHD) $(SELFA) $(SELFB)
+	rm -rf build/sys build/sys400 build/lisa build/font cpm68kmac_400.dsk cpm68klisa_floppy.dc42 cpm68klisa_profile.dc42 $(ME) $(TE) $(MK) $(DISK) $(HD) $(CPMHD) $(SOFTHD) $(LISASOFT) $(TESTDISK) $(TESTHD) $(SELFA) $(SELFB)
 
-.PHONY: all disk400 lisa clean hddiskmaker cpmhd softhd testdisk selfdisks FORCE
+.PHONY: all disk400 lisa lisasoft clean hddiskmaker cpmhd softhd testdisk selfdisks FORCE
 # a target whose recipe fails is removed, so that a half-made file (LO68
 # writes its output even when symbols are missing) is not taken as done
 .DELETE_ON_ERROR:

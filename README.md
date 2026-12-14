@@ -70,7 +70,8 @@ The Mac has no Esc key: use the keypad's Clear key or Ctrl+[.
   SCSI disk, the BIOS, the disk formats, the settings, the build with DRI's
   tools, the layout of the source and the references.
 - [CP/M-68K on the Lisa 2](doc/lisa.md): a first port to the Apple Lisa,
-  from a 400K diskette, on the izlisa emulator so far.
+  from a 400K diskette or a ProFile, with the software disk on a ProFile
+  too, on the izlisa emulator so far.
 
 ## Building
 

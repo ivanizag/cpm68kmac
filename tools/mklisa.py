@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""The CP/M-68K diskette for the Lisa 2.
+"""The CP/M-68K disks for the Lisa 2.
 
   mklisa.py boot LBOOT.O CPM.SYS CPM.NM OUT.BIN TRACKS
   mklisa.py dc42 IN.DSK OUT.DC42 NAME
-  mklisa.py profile IN.DSK OUT.DC42 NAME
+  mklisa.py profile OUT.DC42 BOOT.BIN BLOCKS NAME [[CPMNAME=]FILE...]
 
 boot: the boot tracks, TRACKS of 8K.  LBOOT.O is the AS68 object of
 src/lisa/lboot.s (position independent), the 512-byte block the boot ROM
@@ -18,10 +18,19 @@ the 12-byte tags of the Sony: those of the first block say it is a boot
 block (file id $AAAA, in bytes 4-5), or the boot ROM won't start it.
 The others are zero.  A Floppy Emu takes the image as it is.
 
-profile: the same for a ProFile, whose blocks have tags of 20 bytes, from
-an image of any number of blocks (cpmtools' profile, 5MB).
+profile: a ProFile of BLOCKS blocks, with one CP/M partition named NAME
+in all the room after the boot area, and the FILEs in it, user 0, by the
+names they have or CPMNAME.  The
+boot area is BOOT.BIN, the boot block and CPM.SYS, 64K (boot, with 8
+tracks).  The partitions are drives C: on (src/lisa/lbios.c); their table
+is at PTABLE in the boot block: 'CPMDRVS!', the count (a word), a word 0,
+then for each the first block and the blocks (longs) and a name of 16
+bytes.  A partition has the format of a Mac SCSI partition of its size
+(tools/cpmhd.py).  The image is Disk Copy 4.2 with the ProFile's 20-byte
+tags, the boot block's saying it starts the Lisa.  profile() makes one
+with more partitions: tools/mksoft.py, for the Lisa's software disk.
 """
-import struct, sys
+import os, struct, sys
 sys.path.insert(0, __file__.rsplit('/', 1)[0])
 import dri
 
@@ -31,6 +40,10 @@ BOOTID = 0xaaaa
 TAG = 12
 BLOCKS = 800
 PROTAG = 20
+PTABLE = 0x160              # the partition table in the boot block
+NPART = 6                   # C: to H:
+BOOTAREA = 128              # blocks: the boot block and CPM.SYS, 64K
+PROFILE5 = 9728             # the blocks of a 5MB ProFile
 
 
 def boot(bootobj, sysfile, nmfile, out, tracks):
@@ -41,6 +54,8 @@ def boot(bootobj, sysfile, nmfile, out, tracks):
     if len(bb) > 512:
         raise SystemExit(f'boot block too big: {len(bb)} bytes')
     bb += bytes(512 - len(bb))
+    if any(bb[PTABLE:]):
+        raise SystemExit(f'the boot block\'s code reaches its partition table at {PTABLE:#x}')
     if bb[0] != 0x60 or bb[1] == 0:
         raise SystemExit('the boot block does not start with a short branch')
     image = cpm['text'] + cpm['data']
@@ -90,12 +105,67 @@ def dc42(raw, out, name, tag=TAG):
     open(out, 'wb').write(bytes(hdr) + data + bytes(tags))
 
 
+def profile(out, bootbin, blocks, parts, name):
+    """a ProFile image of blocks blocks: the boot area from bootbin, and
+    parts, (name, blocks, items), the partitions from the end of the boot
+    area on, with their files: items as for cpmhd.copyin"""
+    import cpmhd
+    area = bytearray(open(bootbin, 'rb').read())
+    if len(area) != BOOTAREA * 512:
+        raise SystemExit(f'{bootbin}: not the {BOOTAREA // 2}K of the boot area')
+    if len(parts) > NPART:
+        raise SystemExit(f'at most {NPART} partitions')
+    t = PTABLE
+    struct.pack_into('>8sHH', area, t, b'CPMDRVS!', len(parts), 0)
+    start, places = BOOTAREA, []
+    for pname, n, _ in parts:
+        cpmhd.geometry(n)
+        struct.pack_into('>II16s', area, t + 12 + 24 * len(places), start, n,
+                         pname.encode('ascii')[:16])
+        places.append((start, n))
+        start += n
+    if start > blocks:
+        raise SystemExit(f'{start} blocks of partitions on a ProFile of {blocks}')
+    raw = out + '.raw'
+    with open(raw, 'wb') as f:
+        f.write(area)
+        for s, n in places:
+            f.write(b'\xe5' * (n * 512))
+        f.write(bytes((blocks - start) * 512))
+    for (s, n), (_, _, items) in zip(places, parts):
+        if items:
+            cpmhd.copyin(raw, None, items, part=(s, n))
+    dc42(raw, out, name, PROTAG)
+    os.remove(raw)
+
+
+def profile_copyout(path, n, user, name):
+    """a file of user area user of partition n of the ProFile image path
+    (Disk Copy 4.2), or None"""
+    import cpmhd, tempfile
+    with open(path, 'rb') as f:
+        hdr = f.read(0x54)
+        data = f.read(struct.unpack_from('>I', hdr, 0x40)[0])
+    t = PTABLE + 12 + 24 * n
+    start, nblk = struct.unpack_from('>II', data, t)
+    with tempfile.NamedTemporaryFile(suffix='.raw') as raw:
+        raw.write(data)
+        raw.flush()
+        return cpmhd.copyout(raw.name, None, user, name, part=(start, nblk))
+
+
 if __name__ == '__main__':
     if sys.argv[1:2] == ['boot'] and len(sys.argv) == 7:
         boot(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5], int(sys.argv[6]))
     elif sys.argv[1:2] == ['dc42'] and len(sys.argv) == 5:
         dc42(sys.argv[2], sys.argv[3], sys.argv[4])
-    elif sys.argv[1:2] == ['profile'] and len(sys.argv) == 5:
-        dc42(sys.argv[2], sys.argv[3], sys.argv[4], PROTAG)
+    elif sys.argv[1:2] == ['profile'] and len(sys.argv) >= 6:
+        out, bootbin, blocks, pname = sys.argv[2], sys.argv[3], int(sys.argv[4]), sys.argv[5]
+        items = []
+        for a in sys.argv[6:]:
+            n, p = a.split('=', 1) if '=' in a else (os.path.basename(a), a)
+            items.append((0, n.upper(), open(p, 'rb').read()))
+        profile(out, bootbin, blocks, [(pname, blocks - BOOTAREA, items)],
+                'CP/M-68K ProFile')
     else:
         raise SystemExit(__doc__)
