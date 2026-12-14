@@ -28,7 +28,7 @@ disk images ready to use:
 - `cpm68kmac_diskmaker.hda`: a hard disk with System 6.0.8 and CP/M Disk Maker,
   to write the CP/M floppy on the Mac itself.
 
-For the Lisa 2, from v1.2 on:
+For the Lisa 2:
 
 - `cpm68klisa_floppy.dc42`: the CP/M boot diskette, 400K, as Disk Copy 4.2.
 - `cpm68klisa_profile.image`: a 5MB ProFile with CP/M and the programs of
@@ -36,15 +36,15 @@ For the Lisa 2, from v1.2 on:
 - `cpm68klisa_software.image`: a 10MB ProFile with the six drives of
   software of the Mac's software disk.
 
-The ProFiles are `.image` files, the format of the ProFile emulators of
-today: Cameo/Aphid, ArcaneByte's and ESProFile. The diskette goes on a
-Floppy Emu. They run on the [izlisa](https://github.com/ivanizag/izlisa)
-emulator; they have not been tried on a real Lisa yet.
-
-The hard disks go on a BlueSCSI or another SCSI disk emulator. They all run
+The MAcintosh hard disks go on a BlueSCSI or another SCSI disk emulator. They all run
 on a real Macintosh Plus and on the
 [izmac](https://github.com/ivanizag/izmac) emulator, and the 400K floppy on
 izmac's 128K and 512K (`izmac -model 128k cpm68kmac_400.dsk`).
+
+The ProFiles are `.image` files, the format of the ProFile emulators of
+today: Cameo/Aphid, ArcaneByte's and ESProFile. The diskette goes on a
+Floppy Emu. They run on the [izlisa](https://github.com/ivanizag/izlisa)
+emulator.
 
 ## Using it
 
