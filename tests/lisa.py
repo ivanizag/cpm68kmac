@@ -34,7 +34,7 @@ PROFILE = os.path.join(ROOT, 'cpm68klisa_profile.dc42')
 ROMNAME = 'lisa_boot_rom_h.bin'
 
 BANNER = 'CP/M-68K 1.3 for the Lisa 2'
-PRO = 'C: ProFile, 4M, CP/M-68K'      # its partition, listed at boot
+PRO = 'C: ProFile, 4800K, CP/M-68K'      # its partition, listed at boot
 FL = 'RW, FREE SPACE:       118K'       # the diskette, as built
 PF = 'RW, FREE SPACE:     4,516K'       # the ProFile, as built
 

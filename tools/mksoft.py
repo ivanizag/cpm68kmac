@@ -35,11 +35,13 @@ checked against the SHA-256 it had when this script was written.
 Run in the build container, with the boot disk, the DRI tools, EhBASIC and
 RUN80.68K made: make softhd does it.
 
-With --lisa it makes the same disk for the Lisa 2: a ProFile, as Disk Copy
-4.2 (tools/mklisa.py), whose six partitions are drives C: to H: there too,
-with the Lisa's CP/M in its boot area (build/lisa, make lisa).  The boot
-disk's programs are the Mac's but SETUP and EJECT, which are the Mac's
-own, and user area 10 of C: has the sources of the Lisa's CP/M.  make
+With --lisa it makes the same disk for the Lisa 2: a 10MB ProFile, as Disk
+Copy 4.2 (tools/mklisa.py), whose six partitions are drives C: to H: there
+too, with the Lisa's CP/M in its boot area (build/lisa, make lisa).  The
+boot disk's programs are the Mac's but SETUP and EJECT, which are the
+Mac's own; user area 10 of C: has the sources of the Lisa's CP/M; DRI's
+distribution disks are left out, to fit.  Each partition is as big as its
+files, and the room left is shared among them as they are big.  make
 lisasoft does it.
 """
 import hashlib, io, os, shutil, subprocess, sys, textwrap, zipfile
@@ -481,7 +483,7 @@ def drive_system():
           'an 8080 program that says hello, to try COM')
     a.readme(LISA_README_SYSTEM if LISA else README_SYSTEM)
     areas[0] = a
-    for n in range(1, 10):
+    for n in range(1, 1 if LISA else 10):      # not on the Lisa's 10MB
         d = Area('SYSTEM %d' % n, 'dri')
         path = os.path.join(ROOT, 'third_party', 'dist', 'DISK%d' % n)
         for f in sorted(os.listdir(path)):
@@ -604,7 +606,11 @@ LISA_README_SYSTEM = (README_SYSTEM
     .replace('FIND SETUP EJECT ME TE', 'FIND ME TE')
     .replace('the programs of the boot disk (see the main README)',
              'the programs of the Mac\'s boot disk (see the main\n'
-             '            README), but SETUP and EJECT, which are the Mac\'s'))
+             '            README), but SETUP and EJECT, which are the Mac\'s')
+    .replace('''User areas 1 to 9 hold DRI's nine CP/M-68K 1.3 distribution disks as they
+came (programs as .REL files: RELOC makes them .68K).  User area 10 holds''',
+             '''DRI's nine CP/M-68K 1.3 distribution disks are on the Mac's software
+disk, not on this one, for it to fit a 10MB ProFile.  User area 10 holds'''))
 
 README_SOURCES = '''THE SOURCES OF CP/M-68K FOR THE MACINTOSH PLUS
 
@@ -960,6 +966,21 @@ DRIVES = [
 ]
 
 
+def lisa_sizes(every, total):
+    """the 512-byte blocks of each of the Lisa's partitions, in whole
+    tracks, total in all: each what its files take, in the 4K blocks of a
+    partition under 16M, with its directory (1024 entries, 32K), then the
+    room left shared among them as they are big"""
+    need = [64 + sum(-(-len(d) // 4096) * 8 for _, _, d in items) for items in every]
+    room = total - sum(need)
+    if room < 16 * len(need):
+        sys.exit('the files take %dK, more than the %dK of the ProFile'
+                 % (sum(need) // 2, total // 2))
+    sizes = [(n + room * n // sum(need)) & ~15 for n in need]
+    sizes[0] += (total - sum(sizes)) & ~15     # what rounding left, to C:
+    return sizes
+
+
 def main():
     global LISA
     args = sys.argv[1:]
@@ -986,10 +1007,11 @@ def main():
             sys.exit('linked below the Lisa\'s TPA: ' + ' '.join(low))
     if LISA:
         import mklisa
-        blocks = mklisa.BOOTAREA + sum(cpmhd.blocks(mb) for _, mb, _ in drives)
-        mklisa.profile(out, os.path.join(LSYS, 'PROTRK.BIN'), blocks,
-                       [(name, cpmhd.blocks(mb), items)
-                        for (name, mb, _), items in zip(drives, every)],
+        sizes = lisa_sizes(every, mklisa.PROFILE10 - mklisa.BOOTAREA)
+        drives = [(name, n / 2048, areas) for (name, _, areas), n in zip(drives, sizes)]
+        mklisa.profile(out, os.path.join(LSYS, 'PROTRK.BIN'), mklisa.PROFILE10,
+                       [(name, n, items)
+                        for (name, _, _), n, items in zip(drives, sizes, every)],
                        'CP/M-68K software')
     else:
         cpmhd.new(out, [mb for name, mb, _ in drives],
@@ -999,8 +1021,8 @@ def main():
             cpmhd.copyin(out, n, items)
     for n, ((name, mb, _), items) in enumerate(zip(drives, every)):
         size = sum(len(d) for _, _, d in items)
-        print('%s: %-12s %3d files, %5dK of %dM' % (chr(ord('C') + n), name, len(items),
-                                                   size // 1024, mb))
+        print('%s: %-12s %3d files, %5dK of %dK' % (chr(ord('C') + n), name, len(items),
+                                                   size // 1024, mb * 1024))
 
 
 if __name__ == '__main__':

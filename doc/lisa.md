@@ -22,10 +22,9 @@ the same programs.
 ./dmake lisasoft
 ```
 
-This writes `cpm68klisa_software.dc42`, a ProFile with the programs of the
-Mac's software disk, in the same six drives (see [The software
-disk](software-disk.md)). It is 72MB, far more than a real ProFile holds; an
-X/ProFile or IDEFile may take it, which has not been tried.
+This writes `cpm68klisa_software.dc42`, a 10MB ProFile with the programs of
+the Mac's software disk, in the same six drives (see [The software
+disk](software-disk.md#on-the-lisa-2)).
 
 In izlisa, with the parameter memory blank, the boot ROM starts the ProFile
 if there is one, and the diskette if not:
