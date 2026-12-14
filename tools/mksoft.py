@@ -111,9 +111,9 @@ CP/M-68K runs it as it is.""",
 table, the C compiler passes, LO68) as kept in David Lee's m68 emulator,
 github.com/davidly/m68 (folder cpm), which the cpm68kmac build uses to
 build this CP/M.  The DRI license above.""",
-    'project': """cpm68kmac, CP/M-68K for the Macintosh Plus, the CP/M this
-disk was made for: https://github.com/ivanizag/cpm68kmac (MIT license).
-Made by its build from its own sources.""",
+    'project': """cpm68kmac, CP/M-68K for the Macintosh Plus and the Lisa 2,
+the CP/M this disk was made for: https://github.com/ivanizag/cpm68kmac (MIT
+license).  Made by its build from its own sources.""",
     'made': """Written for this disk by tools/mksoft.py and
 tools/getsoft.py of cpm68kmac (https://github.com/ivanizag/cpm68kmac).""",
     'me68k': """MicroEMACS, Dave G. Conroy's editor, in the CP/M-68K port
@@ -986,6 +986,7 @@ def main():
     args = sys.argv[1:]
     if args[:1] == ['--lisa']:
         LISA = True
+        getsoft.MACHINE = 'Lisa 2'
         args = args[1:]
     if len(args) != 1:
         sys.exit(__doc__.split('\n')[2].strip())

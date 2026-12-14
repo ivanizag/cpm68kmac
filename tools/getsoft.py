@@ -227,6 +227,11 @@ C_HEADERS = ['ASSERT.H', 'CTYPE.H', 'ERRNO.H', 'OPTION.H', 'OSATTR.H',
              'STDIO.H']
 
 
+# the machine the examples say hello from: tools/mksoft.py --lisa makes it
+# the Lisa 2
+MACHINE = 'Macintosh Plus'
+
+
 def disk_c():
     files = {}
     for t in C_TOOLS:
@@ -242,11 +247,11 @@ main()
 {
 \tint i;
 
-\tprintf("Hello from Alcyon C on the Macintosh Plus\\n");
+\tprintf("Hello from Alcyon C on the %s\\n");
 \tfor (i = 1; i <= 5; i++)
-\t\tprintf("%d squared is %d\\n", i, i * i);
+\t\tprintf("%%d squared is %%d\\n", i, i * i);
 }
-''')
+''' % MACHINE)
     files['C.SUB'] = text('''cp68 $1.c $1.i
 c068 $1.i $1.1 $1.2 $1.3 -f
 era $1.i
@@ -291,12 +296,12 @@ def disk_cbasic():
         'CB68.L68': member('cb68.zip', 'CB68.L68'),
         'CB68.DOC': member('cb68.zip', 'CB68.DOC'),
         'LINK68.68K': dist('DISK6/LINK68.REL'),
-        'HELLO.BAS': text('''PRINT "Hello from CBASIC on the Macintosh Plus"
-FOR I% = 1 TO 5
-    PRINT I%, I% * I%
-NEXT I%
+        'HELLO.BAS': text('''PRINT "Hello from CBASIC on the %s"
+FOR I%% = 1 TO 5
+    PRINT I%%, I%% * I%%
+NEXT I%%
 END
-'''),
+''' % MACHINE),
         'CB.SUB': text('''cb68 $1
 link68 $1,cb68.l68
 era $1.o
