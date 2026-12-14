@@ -55,10 +55,10 @@ RAM.
 ### Booting from a SCSI disk
 
 CP/M can also start from a SCSI disk, with no floppy, when the disk was
-made bootable (`tools/cpmhd.py new --boot`, as `cpm68k.hda` and
-`cpm68ksoft.hda` are). The ROM starts a SCSI disk in two steps. First it
-reads block 0, the driver descriptor map, loads the driver named there and
-calls it. That driver puts a drive in the drive queue, and the ROM then
+made bootable (`tools/cpmhd.py new --boot`, as `cpm68kmac.hda` and
+`cpm68kmac_software.hda` are). The ROM starts a SCSI disk in two steps.
+First it reads block 0, the driver descriptor map, loads the driver named
+there and calls it. That driver puts a drive in the drive queue, and the ROM then
 reads and runs that drive's boot blocks, as it does with a floppy. Apple's
 driver can't go on the disk, so the disk carries one of its own,
 [src/hdboot/hdboot.s](../src/hdboot/hdboot.s), in an `Apple_Driver`
@@ -84,9 +84,9 @@ driver. `cbios` at the end of `bios.c` dispatches every BIOS function:
 - **Console output** (CONOUT) is new code. The screen is drawn directly in
   the Mac's frame buffer, 80x24 cells of 6x13 or 6x11 pixels (with Monaco),
   centred on the 512x342 screen. The BIOS understands a subset of the VT52
-  escapes, and the Heath H19's additions to them. The font is a table assembled into the BIOS:
-  [src/bios/font.s](../src/bios/font.s), made from the X11 font by
-  [tools/mkfont.py](../tools/mkfont.py), or from Monaco by
+  escapes, and the Heath H19's additions to them. The font is a table
+  assembled into the BIOS: [src/bios/font.s](../src/bios/font.s), made from
+  the X11 font by [tools/mkfont.py](../tools/mkfont.py), or from Monaco by
   [tools/mkmacfont.py](../tools/mkmacfont.py).
 - **Console input** (CONST, CONIN) uses the ROM. The ROM's keyboard driver
   and the Event Manager queue the key presses, and the BIOS reads them with

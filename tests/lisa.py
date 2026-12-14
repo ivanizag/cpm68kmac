@@ -3,14 +3,18 @@
 
     tests/lisa.py --izlisa PATH/TO/headless [--no-build] [--jobs N] [CASE...]
 
-Makes cpm68klisa.dc42 with ./dmake lisa (unless --no-build), then, for each
-case below, starts izlisa's headless frontend with a copy of the diskette
-in the drive and a blank parameter memory, so that with no ProFile the boot
-ROM starts the diskette.  It runs the case's script (izlisa's -script steps:
+Makes cpm68klisa_floppy.dc42 and cpm68klisa_profile.dc42 with ./dmake
+lisa (unless --no-build), then, for each case below, starts izlisa's headless frontend
+with a copy of the diskette in the drive, of the ProFile on the parallel
+port, or both.  The parameter memory is blank, and then the boot ROM starts
+the ProFile if there is one and the diskette if not; or it names the Sony,
+so that the ROM starts the diskette with a ProFile there too; or it is all
+zeros, which names device 0, the ProFile of a Lisa 2, as 0 in BOOTDVCE.
+It runs the case's script (izlisa's -script steps:
 type= with _ for a space and | for Return, key=Apple+Z for Control-Z, and
 frame counts), reads the screen back as text (tests/screen.py) and looks for
 what should be there.  A case with a second script starts the Lisa again
-from the same diskette, as izlisa wrote it back, and runs that: to see that
+from the same disks, as izlisa wrote them back, and runs that: to see that
 what the first run wrote is still there.  The cases run in parallel, each in
 build/lisarun/NAME, with the screen it ended on.  CASE names choose some of
 them.
@@ -20,35 +24,86 @@ downloads it from Bitsavers the first time, into
 $XDG_CACHE_HOME/cpm68mac/lisa (by default ~/.cache/cpm68mac/lisa), and checks
 it.  The exit status is 0 when everything passed.
 """
-import argparse, concurrent.futures, os, shutil, subprocess, sys
+import argparse, concurrent.futures, os, shutil, struct, subprocess, sys
 
 import screen
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DISK = os.path.join(ROOT, 'cpm68klisa.dc42')
+DISK = os.path.join(ROOT, 'cpm68klisa_floppy.dc42')
+PROFILE = os.path.join(ROOT, 'cpm68klisa_profile.dc42')
 ROMNAME = 'lisa_boot_rom_h.bin'
 
 BANNER = 'CP/M-68K 1.3 for the Lisa 2'
-# name: (memory in K, script, then: a script after starting again or None,
-#        text the screen should have at the end)
+FROMPRO = 'Started from the ProFile: it is A:, the diskette B:'
+FL = 'RW, FREE SPACE:       118K'       # the diskette, as built
+PF = 'RW, FREE SPACE:     4,516K'       # the ProFile, as built
+
+
+def case(script, expect, then=None, ram=1024, disks='floppy', pram='blank'):
+    """a case: its script, the text the screen should have at the end, a
+    script after starting again, the memory in K, the disks (floppy,
+    profile or both) and the parameter memory (blank, sony or zero)"""
+    return dict(script=script, expect=expect, then=then, ram=ram,
+                disks=disks, pram=pram)
+
+
 CASES = {
-    'boot': (1024, 'type=dir| 300 type=stat| 600', None,
-             [BANNER, 'Memory 1024K, TPA 932K', 'A: PIP      68K',
-              'A: RW, FREE SPACE:       118K']),
+    'boot': case('type=dir| 300 type=stat| 600',
+                 [BANNER, 'Memory 1024K, TPA 929K', 'A: PIP      68K', 'A: ' + FL]),
     # writes: PIP copies a program, which runs; started again, it is there
-    'pip': (1024, 'type=pip_x.68k=stat.68k| 900 type=x| 600',
-            'type=dir_x.68k| 300 type=x| 600',
-            ['A: X        68K', 'A: RW, FREE SPACE:        90K']),
+    'pip': case('type=pip_x.68k=stat.68k| 900 type=x| 600',
+                ['A: X        68K', 'A: RW, FREE SPACE:        90K'],
+                then='type=dir_x.68k| 300 type=x| 600'),
     # the Apple key is Control: Apple-Z ends ED's insert
-    'ed': (1024, 'type=ed_t.txt| 400 type=i| 100 type=Hello_from_ED| 60 '
-           'key=Apple+Z 100 type=e| 400 type=dump_t.txt| 400', None,
-           ['4865 6C6C 6F20 6672 6F6D 2045 440D']),
+    'ed': case('type=ed_t.txt| 400 type=i| 100 type=Hello_from_ED| 60 '
+               'key=Apple+Z 100 type=e| 400 type=dump_t.txt| 400',
+               ['4865 6C6C 6F20 6672 6F6D 2045 440D']),
     # the TPA runs up to the screen, whatever the memory
-    '512k': (512, 'type=stat| 600', None,
-             [BANNER, 'Memory 512K, TPA 420K', 'A: RW, FREE SPACE:']),
-    '2m': (2048, 'type=stat| 600', None,
-           [BANNER, 'Memory 2048K, TPA 1956K', 'A: RW, FREE SPACE:']),
+    '512k': case('type=stat| 600', [BANNER, 'Memory 512K, TPA 417K', 'A: ' + FL],
+                 ram=512),
+    '2m': case('type=stat| 600', [BANNER, 'Memory 2048K, TPA 1953K', 'A: ' + FL],
+               ram=2048),
+    # no ProFile: B: is no drive
+    'nob': case('type=stat_b:| 300 type=a| 300',
+                ['CP/M Disk select error on drive B']),
+    # started from the ProFile, A:
+    'profile': case('type=dir| 300 type=stat| 600',
+                    [BANNER, FROMPRO, 'A: PIP      68K', 'A: ' + PF],
+                    disks='profile'),
+    # writes on the ProFile, there after starting again
+    'propip': case('type=pip_x.68k=stat.68k| 900 type=x| 600',
+                   ['A: X        68K', 'A: RW, FREE SPACE:     4,488K'],
+                   then='type=dir_x.68k| 300 type=x| 600', disks='profile'),
+    # from the ProFile, the diskette is B:
+    'profileb': case('type=stat_b:| 600 type=dir_b:| 600',
+                     [FROMPRO, 'B: ' + FL, 'B: PIP      68K'], disks='both'),
+    # from the diskette, the ProFile is B:, and written
+    'floppypro': case('type=pip_b:x.68k=stat.68k| 900 type=b:x| 600',
+                      ['A: ' + FL, 'B: RW, FREE SPACE:     4,488K'],
+                      then='type=dir_b:x.68k| 300 type=b:x| 600', disks='both',
+                      pram='sony'),
+    # a parameter memory of zeros: device 0, the ProFile, 0 in BOOTDVCE
+    'device0': case('type=stat| 600', [FROMPRO, 'A: ' + PF],
+                    disks='profile', pram='zero'),
 }
+
+
+def parameter_memory(kind):
+    """izlisa's parameter memory file: the boot ROM's own 16 bytes, then
+    the system's 64, read as 32 words (every other byte at $FCC181), whose
+    sum, rotated left after each word, must come to 0 (the ROM's
+    VFYCHKSM).  The startup device is the high nibble of $FCC189; sony
+    names 1, the Sony.  zero is all zeros, a sum of 0 too."""
+    if kind == 'zero':
+        return bytes(80)
+    pm = bytearray(64)
+    pm[(0xc189 - 0xc181) // 2] = 0x10
+    total = 0
+    for i in range(31):
+        total = (total + struct.unpack_from('>H', pm, 2 * i)[0]) & 0xffff
+        total = ((total << 1) | (total >> 15)) & 0xffff
+    struct.pack_into('>H', pm, 62, -total & 0xffff)
+    return bytes([0xff] * 16) + bytes(pm)
 
 
 def rom(binary):
@@ -64,26 +119,37 @@ def rom(binary):
     return path
 
 
-def izlisa(binary, romfile, ram, script, png, work):
+def izlisa(binary, romfile, c, script, png, work):
     # frames to the A> prompt: the boot ROM's memory test is slow, and
     # longer the more memory there is
-    boot = 2000 + ram
-    r = subprocess.run([binary, '-rom', romfile, '-pram', '', '-ram', str(ram),
-                        '-frames', str(boot), '-script', script, '-png', png,
-                        'a.dc42'],
-                       cwd=work, capture_output=True, text=True)
+    boot = 2000 + c['ram']
+    args = [binary, '-rom', romfile, '-ram', str(c['ram']),
+            '-frames', str(boot), '-script', script, '-png', png]
+    if c['pram'] == 'blank':
+        args += ['-pram', '']
+    else:
+        # izlisa writes it back as it stops: a fresh copy each start
+        path = os.path.join(work, 'pram.bin')
+        open(path, 'wb').write(parameter_memory(c['pram']))
+        args += ['-pram', path]
+    if c['disks'] in ('profile', 'both'):
+        args += ['-profile', 'p.dc42']
+    if c['disks'] in ('floppy', 'both'):
+        args += ['a.dc42']
+    r = subprocess.run(args, cwd=work, capture_output=True, text=True)
     open(os.path.join(work, 'izlisa.log'), 'a').write(r.stdout + r.stderr)
 
 
-def run(name, ram, script, then, binary, romfile, out):
+def run(name, c, binary, romfile, out):
     work = os.path.join(out, name)
     shutil.rmtree(work, ignore_errors=True)
     os.makedirs(work)
     shutil.copy(DISK, os.path.join(work, 'a.dc42'))
+    shutil.copy(PROFILE, os.path.join(work, 'p.dc42'))
     png = os.path.join(work, 'screen.png')
-    izlisa(binary, romfile, ram, script, png, work)
-    if then is not None:
-        izlisa(binary, romfile, ram, then, png, work)
+    izlisa(binary, romfile, c, c['script'], png, work)
+    if c['then'] is not None:
+        izlisa(binary, romfile, c, c['then'], png, work)
     return screen.text(png) if os.path.exists(png) else []
 
 
@@ -109,12 +175,12 @@ def main():
     cases = {n: CASES[n] for n in (a.cases or CASES)}
     failed = 0
     with concurrent.futures.ThreadPoolExecutor(a.jobs) as pool:
-        jobs = {n: pool.submit(run, n, m, s, t, binary, romfile, a.out)
-                for n, (m, s, t, _) in cases.items()}
+        jobs = {n: pool.submit(run, n, c, binary, romfile, a.out)
+                for n, c in cases.items()}
         for n, job in jobs.items():
             lines = job.result()
             text = '\n'.join(lines)
-            missing = [t for t in cases[n][3] if t not in text]
+            missing = [t for t in cases[n]['expect'] if t not in text]
             if missing:
                 failed += 1
                 print('FAIL %s: no %s on the screen:' % (n, ', '.join(repr(m) for m in missing)))

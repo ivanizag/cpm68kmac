@@ -4,11 +4,12 @@ external drive, in izmac.
 
     tests/disk400.py --izmac PATH/TO/headless [--no-build] [--jobs N] [CASE...]
 
-Makes cpm68k400.dsk and cpm68k.dsk with ./dmake (unless --no-build), then,
-for each case below, starts izmac as the model of the case with a copy of
-the disk in the internal drive, or in the external one with the internal one
-empty, as with a Floppy Emu, types the case's keys, reads the screen back as text
-(tests/screen.py) and looks for what should be there.  A case with a second
+Makes cpm68kmac_400.dsk and cpm68kmac.dsk with ./dmake (unless
+--no-build), then, for each case below, starts izmac as the model of the
+case with a copy of the disk in the internal drive, or in the external one
+with the internal one empty, as with a Floppy Emu, types the case's keys,
+reads the screen back as text (tests/screen.py) and looks for what should
+be there.  A case with a second
 set of keys starts the Mac again from the same disk and types those: to see
 that what the first run saved is still there.  The cases run in parallel,
 each in build/disk400run/NAME, with the screen it ended on.  CASE names
@@ -24,8 +25,8 @@ import macrom
 import screen
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DISK400 = os.path.join(ROOT, 'cpm68k400.dsk')
-DISK800 = os.path.join(ROOT, 'cpm68k.dsk')
+DISK400 = os.path.join(ROOT, 'cpm68kmac_400.dsk')
+DISK800 = os.path.join(ROOT, 'cpm68kmac.dsk')
 
 W = r'\w\w\w\w\w'       # ten seconds
 BANNER = 'CP/M-68K 1.3 for the Macintosh 128K and 512K'
@@ -53,7 +54,7 @@ CASES = {
     'external400': ('128k', r'dir\r\wsetup\r\w\wb\ws\w\w', r'dir\r\w',
                     [EXTERNAL, 'Keyboard US, black background', 'A: PIP      68K']),
 }
-# the cases on the 800K disk, cpm68k.dsk, and those started from the
+# the cases on the 800K disk, cpm68kmac.dsk, and those started from the
 # external drive
 ON800 = {'external'}
 FROM_EXTERNAL = {'external', 'external400'}
@@ -101,7 +102,7 @@ def main():
         if c not in CASES:
             ap.error('no case %s: %s' % (c, ' '.join(CASES)))
     if not a.no_build:
-        subprocess.run([os.path.join(ROOT, 'dmake'), 'cpm68k.dsk', 'disk400'], check=True,
+        subprocess.run([os.path.join(ROOT, 'dmake'), 'cpm68kmac.dsk', 'disk400'], check=True,
                        stdout=subprocess.DEVNULL)
     binary = os.path.abspath(a.izmac)
 

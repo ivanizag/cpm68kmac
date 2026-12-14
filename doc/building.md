@@ -8,7 +8,7 @@ then runs `make` in.
 ./dmake
 ```
 
-This writes `cpm68k.dsk`, a raw 800K disk image (819200 bytes). Write it
+This writes `cpm68kmac.dsk`, a raw 800K disk image (819200 bytes). Write it
 to a floppy for a real Mac, or put it in an emulator's internal drive.
 
 Options, given on the command line, as `./dmake NAME=value`:
@@ -57,12 +57,12 @@ System resource fork, or a MacBinary file. See `tools/mkmacfont.py`.
 ### A hard disk for a BlueSCSI
 
 Without a way to write a floppy from a PC, the Mac can make its own CP/M
-floppy. `./dmake hddiskmaker` builds `cpm68kdiskmaker.hda`, a 20MB hard
+floppy. `./dmake hddiskmaker` builds `cpm68kmac_diskmaker.hda`, a 20MB hard
 disk image for a BlueSCSI or another SCSI disk emulator. It starts the Mac
 in System 6.0.8, and has CP/M Disk Maker on it: a small Mac application
 that writes the CP/M boot disk on a floppy.
 
-1. Copy `cpm68kdiskmaker.hda` to the BlueSCSI's SD card, named for the
+1. Copy `cpm68kmac_diskmaker.hda` to the BlueSCSI's SD card, named for the
    SCSI ID it should have, for example `HD00_512.hda`.
 2. Start the Mac from it and open CP/M Disk Maker, on the CP/M Maker disk.
 3. Insert an 800K floppy (everything on it is erased) and press Return. The
@@ -70,7 +70,7 @@ that writes the CP/M boot disk on a floppy.
    it.
 4. Restart with the floppy in the internal drive.
 
-The CP/M on the hard disk is the `cpm68k.dsk` of the same build, with the
+The CP/M on the hard disk is the `cpm68kmac.dsk` of the same build, with the
 same options (`./dmake hddiskmaker LAYOUT=ES` and so on).
 
 System 6.0.8 and Apple's SCSI driver are not part of this project: the
@@ -80,7 +80,7 @@ emulator at a fixed commit, checks their SHA-256 and keeps them in
 
 ### A CP/M hard disk
 
-`./dmake cpmhd` builds `cpm68k.hda`, a disk with only CP/M on it: two
+`./dmake cpmhd` builds `cpm68kmac.hda`, a disk with only CP/M on it: two
 16M partitions, C: and D: when CP/M runs, the first with the files of the
 boot disk. Copy it to the BlueSCSI's SD card as for the disk above, on its
 own SCSI ID, for example `HD10_512.hda`. The disk is bootable: with no
@@ -91,14 +91,14 @@ the partitions too, as `tools/cpmhd.py` does.
 
 ### The software disk
 
-`./dmake softhd` builds `cpm68ksoft.hda`, a 72MB bootable disk with six CP/M
-partitions of software downloaded from the internet: see
-[The software disk](software-disk.md).
+`./dmake softhd` builds `cpm68kmac_software.hda`, a 72MB bootable disk with
+six CP/M partitions of software downloaded from the internet: see [The
+software disk](software-disk.md).
 
 ### The 400K disk
 
-`./dmake disk400` builds `cpm68k400.dsk`, a 400K floppy for the Macintosh
-128K and 512K: it is `make SMALL=1 cpm68k400.dsk`, built in `build/sys400`.
+`./dmake disk400` builds `cpm68kmac_400.dsk`, a 400K floppy for the Macintosh
+128K and 512K: it is `make SMALL=1 cpm68kmac_400.dsk`, built in `build/sys400`.
 `bios.c` is compiled with `-DSMALL`: no SCSI, one track buffer, the 400K
 disk format, and the event queue set up by hand on the 64K ROM. CP/M is
 relocated to end at `$1A700`, where the screen of a 128K starts, wherever
@@ -107,13 +107,15 @@ it too.
 
 ### The Lisa 2
 
-`./dmake lisa` builds `cpm68klisa.dc42`, CP/M for the Lisa 2 on a 400K
-diskette, as a Disk Copy 4.2 image: it is `make LISA=1 cpm68klisa.dc42`,
-built in `build/lisa`, from the Lisa's own boot block and BIOS in
-`src/lisa`. `VERSION` applies to it, and `LAYOUT` has only `US` there.
-`FONT` is `mda` by default, the IBM MDA font, and can be `lisa`, the Lisa's
-own, which the build downloads (see [the fonts](lisa.md#building-and-running-it)).
-See [CP/M-68K on the Lisa 2](lisa.md).
+`./dmake lisa` builds `cpm68klisa_floppy.dc42` and
+`cpm68klisa_profile.dc42`, CP/M for the Lisa 2 on a 400K diskette and on a
+5MB ProFile, as Disk Copy 4.2 images: it is
+`make LISA=1 cpm68klisa_floppy.dc42 cpm68klisa_profile.dc42`, built in
+`build/lisa`, from the Lisa's own boot block and BIOS in `src/lisa`.
+`VERSION` applies to it, and `LAYOUT` has only `US` there. `FONT` is `mda`
+by default, the IBM MDA font, and can be `lisa`, the Lisa's own, which the
+build downloads (see [the fonts](lisa.md#building-and-running-it)). See
+[CP/M-68K on the Lisa 2](lisa.md).
 
 ### Other targets
 
@@ -142,7 +144,7 @@ tests/lisa.py --izlisa PATH/TO/izlisa/headless
 ```
 
 `tests/maker.py` checks CP/M Disk Maker: it writes a blank floppy in izmac
-and compares it with `cpm68k.dsk`. It needs the `-insert` option of izmac's
+and compares it with `cpm68kmac.dsk`. It needs the `-insert` option of izmac's
 headless frontend. `tests/softhd.py` runs programs from each drive of the
 software disk and reads what they write back from the screen. With
 `--make`, it also rebuilds CP/M on C: and compares the result.

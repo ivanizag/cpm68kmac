@@ -369,7 +369,7 @@ def unsqueeze(data):
 
 
 def floppy():
-    return dict(cpmhd.floppyfiles(os.path.join(ROOT, 'cpm68k.dsk')))
+    return dict(cpmhd.floppyfiles(os.path.join(ROOT, 'cpm68kmac.dsk')))
 
 
 def compile_c(name, source):

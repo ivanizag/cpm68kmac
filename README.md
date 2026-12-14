@@ -17,19 +17,19 @@ Use of AI: most of the code has been written by Opus 5.5 under Claude Code.
 The [releases](https://github.com/ivanizag/cpm68kmac/releases) have the
 disk images ready to use:
 
-- `cpm68k.dsk`: the CP/M boot floppy, 800K.
-- `cpm68k400.dsk`: a 400K boot floppy for the Macintosh 128K and 512K,
+- `cpm68kmac.dsk`: the CP/M boot floppy, 800K.
+- `cpm68kmac_400.dsk`: a 400K boot floppy for the Macintosh 128K and 512K,
   with fewer programs and about 40K of memory for them on a 128K.
-- `cpm68k.hda`: a bootable hard disk with only CP/M, two 16M drives.
-- `cpm68ksoft.hda`: a bootable hard disk with six drives of software:
+- `cpm68kmac.hda`: a bootable hard disk with only CP/M, two 16M drives.
+- `cpm68kmac_software.hda`: a bootable hard disk with six drives of software:
   languages, editors, WordStar, dBASE II and games.
-- `cpm68kdiskmaker.hda`: a hard disk with System 6.0.8 and CP/M Disk Maker,
+- `cpm68kmac_diskmaker.hda`: a hard disk with System 6.0.8 and CP/M Disk Maker,
   to write the CP/M floppy on the Mac itself.
 
 The hard disks go on a BlueSCSI or another SCSI disk emulator. They all run
 on a real Macintosh Plus and on the
 [izmac](https://github.com/ivanizag/izmac) emulator, and the 400K floppy on
-izmac's 128K and 512K (`izmac -model 128k cpm68k400.dsk`).
+izmac's 128K and 512K (`izmac -model 128k cpm68kmac_400.dsk`).
 
 ## Using it
 
@@ -38,15 +38,15 @@ Mac Plus:
 
 - From a floppy: [CP/M-68K on the Macintosh
   Plus](https://github.com/ivanizag/izmac/blob/main/doc/activities/cpm.md)
-  starts CP/M from `cpm68k.dsk`, looks at the disk, and writes, copies and
+  starts CP/M from `cpm68kmac.dsk`, looks at the disk, and writes, copies and
   erases a file.
 - Making the floppy: [Making the CP/M diskette with CP/M Disk
   Maker](https://github.com/ivanizag/izmac/blob/main/doc/activities/cpm-disk-maker.md)
-  writes the CP/M floppy on a blank diskette from `cpm68kdiskmaker.hda`,
+  writes the CP/M floppy on a blank diskette from `cpm68kmac_diskmaker.hda`,
   for a Mac with no other computer to write it.
-- From a hard disk: `cpm68ksoft.hda` starts CP/M with no floppy in the
-  drive.
-  [Writing in WordStar](https://github.com/ivanizag/izmac/blob/main/doc/activities/wordstar.md),
+- From a hard disk: `cpm68kmac_software.hda` starts CP/M with no floppy in
+  the drive. [Writing in
+  WordStar](https://github.com/ivanizag/izmac/blob/main/doc/activities/wordstar.md),
   [Programming in C on
   CP/M-68K](https://github.com/ivanizag/izmac/blob/main/doc/activities/alcyon-c.md)
   and [Zork I on
@@ -63,7 +63,7 @@ The Mac has no Esc key: use the keypad's Clear key or Ctrl+[.
   console and its escapes, the keyboard layouts, the serial ports and the
   programs on the boot disk.
 - [The software disk](doc/software-disk.md): what is on each drive of
-  `cpm68ksoft.hda`, and how it is made.
+  `cpm68kmac_software.hda`, and how it is made.
 - [Building](doc/building.md): building the images with Docker, the build
   options, the Monaco font, the other targets, and the tests.
 - [How it works](doc/how-it-works.md): the boot from a floppy and from a
@@ -81,7 +81,7 @@ runs `make` in it:
 ./dmake
 ```
 
-That writes `cpm68k.dsk`. `./dmake cpmhd softhd hddiskmaker` makes the
+That writes `cpm68kmac.dsk`. `./dmake cpmhd softhd hddiskmaker` makes the
 three hard disks. See [Building](doc/building.md) for the options, such as
 `LAYOUT=ES`.
 
@@ -104,6 +104,6 @@ three hard disks. See [Building](doc/building.md) for the options, such as
 
 No Apple code or data is part of this project: the Mac ROM, Monaco and the
 System file come from what you own, and the System 6.0.8 of the hard disk
-image is downloaded when it is built, as is the Lisa's font with `FONT=lisa`.
-The software of `cpm68ksoft.hda` is downloaded when it is built, and is not
-part of this project either.
+image is downloaded when it is built, as is the Lisa's font with
+`FONT=lisa`. The software of `cpm68kmac_software.hda` is downloaded when it
+is built, and is not part of this project either.

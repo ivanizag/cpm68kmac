@@ -4,10 +4,11 @@
     tests/softhd.py --izmac PATH/TO/headless [--rom PATH/TO/macplus.rom]
                     [--no-build] [--jobs N] [--make] [CASE...]
 
-Makes cpm68ksoft.hda with ./dmake (unless --no-build), then, for each case
-below, starts the Mac from the software disk, with no floppy (the disk is
-bootable: src/hdboot), types the case's keys, reads the screen back as text (tests/screen.py)
-and looks for what the program should have written.  The cases run in
+Makes cpm68kmac_software.hda with ./dmake (unless --no-build), then, for
+each case below, starts the Mac from the software disk, with no floppy (the
+disk is bootable: src/hdboot), types the case's keys, reads the screen back
+as text (tests/screen.py) and looks for what the program should have
+written.  The cases run in
 parallel, each on its own copy of the disks, in build/softrun/NAME, with the
 screen it ended on.  CASE names choose some of them.
 
@@ -65,7 +66,7 @@ def run(name, keys, frames, izmac, rom, out):
     work = os.path.join(out, name)
     shutil.rmtree(work, ignore_errors=True)
     os.makedirs(work)
-    shutil.copy(os.path.join(ROOT, 'cpm68ksoft.hda'), os.path.join(work, 'h.hda'))
+    shutil.copy(os.path.join(ROOT, 'cpm68kmac_software.hda'), os.path.join(work, 'h.hda'))
     png = os.path.join(work, 'screen.png')
     r = subprocess.run([izmac, '-rom', rom, '-hd', 'h.hda',
                         '-speed', 'full', '-frames', '1500', '-type', keys,

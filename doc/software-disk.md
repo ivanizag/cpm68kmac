@@ -1,13 +1,14 @@
 # The software disk
 
-`./dmake softhd` builds `cpm68ksoft.hda`, a 72MB disk with six CP/M
+`./dmake softhd` builds `cpm68kmac_software.hda`, a 72MB disk with six CP/M
 partitions full of software from the internet. The repository has only the
-script that makes it, [tools/mksoft.py](../tools/mksoft.py): the programs are
-downloaded into `build/soft/cache` and checked against the SHA-256 they had
-when the script was written. Whatever their licenses, they are not part of
-this project and go to no one but you. Put it on the SCSI bus as the
-other hard disks ([Building](building.md#a-cpm-hard-disk)). It's bootable too, so the Mac starts CP/M from it with no floppy
-(in izmac: `izmac cpm68ksoft.hda`):
+script that makes it, [tools/mksoft.py](../tools/mksoft.py): the programs
+are downloaded into `build/soft/cache` and checked against the SHA-256 they
+had when the script was written. Whatever their licenses, they are not part
+of this project and go to no one but you. Put it on the SCSI bus as the
+other hard disks ([Building](building.md#a-cpm-hard-disk)). It's bootable
+too, so the Mac starts CP/M from it with no floppy (in izmac:
+`izmac cpm68kmac_software.hda`):
 
 - C: SYSTEM. The programs of the boot disk, DRI's other utilities, Kermit and
   COM. DRI's nine distribution disks as they came, in user areas 1 to 9. The
