@@ -36,6 +36,8 @@ CASES = {
     'hello80': ('type=com_hello|' + W * 2, ['Hello from the 8080']),
     'me': ('type=d:| 100 type=me_readme.txt|' + W * 2 + ' key=Apple+X 60 key=Apple+C' + W,
            ['-- MicroEMACS -- readme.txt -- File: readme.txt']),
+    'hello': ('type=e:| 100 type=submit_c_hello|' + W * 20 + ' type=hello|' + W * 2,
+              ['Hello from Alcyon C on the Lisa 2', '5 squared is 25']),
     'c': ('type=e:| 100 type=submit_c_sieve|' + W * 12 + ' type=sieve|' + W * 30,
           ['primes']),
     'ehbasic': ('type=e:| 100 type=user_5| 100 type=ehbasic|' + W * 2 +

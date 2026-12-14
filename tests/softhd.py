@@ -35,6 +35,8 @@ CASES = {
     'eject': (r'c:\rdir eject.68k\r', 3000, ['C: EJECT    68K']),
     'hello80': (r'c:\rcom hello\r' + W, 3000, ['Hello from the 8080']),
     'em': (r'd:\rem readme.txt\r' + W, 3000, ['uEMACS 3.61', 'MicroEMACS 3.6 for']),
+    'hello': (r'e:\rsubmit c hello\r' + W * 6 + r'hello\r' + W, 3000,
+              ['Hello from Alcyon C on the Macintosh Plus', '5 squared is 25']),
     'c': (r'e:\rsubmit c sieve\r' + W * 6 + r'sieve\r' + W * 3, 3000,
           ['primes']),
     'cbasic': (r'e:\ruser 1\rsubmit cb hello\r' + W * 4 + r'hello\r' + W, 3000,
