@@ -4,7 +4,7 @@
     tests/lisasoft.py --izlisa PATH/TO/headless [--no-build] [--jobs N]
                       [--make] [CASE...]
 
-Makes cpm68klisa_software.dc42 with ./dmake lisasoft (unless --no-build),
+Makes cpm68klisa_software.image with ./dmake lisasoft (unless --no-build),
 then, for each case below, starts the Lisa from it, a ProFile, with no
 diskette, runs the case's script (as tests/lisa.py does), reads the screen
 back as text (tests/screen.py) and looks for what the program should have
@@ -25,7 +25,7 @@ import lisa
 import screen
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SOFT = os.path.join(ROOT, 'cpm68klisa_software.dc42')
+SOFT = os.path.join(ROOT, 'cpm68klisa_software.image')
 
 W = ' 300'              # five seconds
 # name: (script, text the screen should have)
@@ -57,10 +57,10 @@ def run(name, script, frames, binary, romfile, out):
     work = os.path.join(out, name)
     shutil.rmtree(work, ignore_errors=True)
     os.makedirs(work)
-    shutil.copy(SOFT, os.path.join(work, 'p.dc42'))
+    shutil.copy(SOFT, os.path.join(work, 'p.image'))
     png = os.path.join(work, 'screen.png')
     r = subprocess.run([binary, '-rom', romfile, '-ram', '1024', '-pram', '',
-                        '-profile', 'p.dc42', '-frames', str(frames),
+                        '-profile', 'p.image', '-frames', str(frames),
                         '-script', script, '-png', png],
                        cwd=work, capture_output=True, text=True)
     open(os.path.join(work, 'izlisa.log'), 'w').write(r.stdout + r.stderr)
@@ -111,7 +111,7 @@ def main():
         for n, job in jobs.items():
             lines = job.result()
             if n == 'make':
-                ok = makecheck(os.path.join(a.out, 'make', 'p.dc42'))
+                ok = makecheck(os.path.join(a.out, 'make', 'p.image'))
                 missing = [] if ok else ['a CPM.SYS the same as build/lisa/CPM.SYS']
             else:
                 text = '\n'.join(lines)

@@ -14,15 +14,20 @@ on the [izlisa](https://github.com/ivanizag/izlisa) emulator so far.
 ./dmake lisa
 ```
 
-This writes two Disk Copy 4.2 images: `cpm68klisa_floppy.dc42`, a 400K
-diskette, and `cpm68klisa_profile.dc42`, a 5MB ProFile, with the same CP/M and
-the same programs.
+This writes `cpm68klisa_floppy.dc42`, a 400K diskette, and
+`cpm68klisa_profile.image`, a 5MB ProFile, with the same CP/M and the same
+programs. The diskette is a Disk Copy 4.2 image, as Floppy Emu and the Lisa
+emulators take it. The ProFile is a `.image`: its blocks one after the other
+from block 0, each its 20-byte tag and then its 512 bytes, as the ProFile
+sends them. That is what Cameo/Aphid, ArcaneByte's emulator and ESProFile
+take on their SD card, and izlisa too; they tell a 5MB from a 10MB ProFile by
+the size of the file.
 
 ```
 ./dmake lisasoft
 ```
 
-This writes `cpm68klisa_software.dc42`, a 10MB ProFile with the programs of
+This writes `cpm68klisa_software.image`, a 10MB ProFile with the programs of
 the Mac's software disk, in the same six drives (see [The software
 disk](software-disk.md#on-the-lisa-2)).
 
@@ -31,8 +36,8 @@ if there is one, and the diskette if not:
 
 ```
 izlisa -pram "" cpm68klisa_floppy.dc42
-izlisa -pram "" -profile cpm68klisa_profile.dc42
-izlisa -pram "" -profile cpm68klisa_software.dc42 cpm68klisa_floppy.dc42
+izlisa -pram "" -profile cpm68klisa_profile.image
+izlisa -pram "" -profile cpm68klisa_software.image cpm68klisa_floppy.dc42
 ```
 
 The drives are as on the Mac: A: is the diskette, B: is no drive (a Lisa 2
@@ -41,7 +46,8 @@ starts. CP/M starts on A: from the diskette, and on C: from the ProFile. To
 start from the diskette with a ProFile there too, choose it as the startup
 disk in the parameter memory, or at the boot menu: Apple-3 (Startup From),
 then Apple-2. A Floppy Emu in Lisa mode should take the diskette image as
-it is, and an X/ProFile or IDEFile the ProFile's; neither has been tried.
+it is, and Cameo/Aphid or ESProFile the ProFile's; neither has been tried.
+The X/ProFile keeps its disks in a layout of its own.
 
 `VERSION` works as for the Mac (see [Building](building.md)). `FONT`
 chooses the console font, which `tools/lisafont.py` writes for the Lisa:
@@ -80,7 +86,7 @@ chooses the console font, which `tools/lisafont.py` writes for the Lisa:
   first 64K hold the boot block and CP/M; up to six CP/M partitions follow,
   drives C: to H:, each in the format of a Mac SCSI partition of its size
   (`tools/cpmhd.py`): 4K blocks up to 16MB, 8K up to 32MB, 16K up to 64MB,
-  1024 directory entries. `cpm68klisa_profile.dc42` has one, of 4,800K for
+  1024 directory entries. `cpm68klisa_profile.image` has one, of 4,800K for
   files, on a 5MB ProFile. With no ProFile, or none of its partitions,
   C: is a select error.
 - **The TPA** runs from the end of CP/M up to the screen, whatever the
@@ -108,7 +114,7 @@ chooses the console font, which `tools/lisafont.py` writes for the Lisa:
   0 of track 0, with its 12-byte tag) or of the ProFile (with a 20-byte
   tag) to `$20000`, and jumps there if the tag's file id (bytes 4-5) is
   `$AAAA`. The tags are not in a plain image: `tools/mklisa.py` makes the
-  Disk Copy 4.2 images with the first block's tag set. The ProFile's boot
+  Disk Copy 4.2 image and the `.image` with the first block's tag set. The ProFile's boot
   block also holds the table of its CP/M partitions, at `$160`: `CPMDRVS!`,
   their count, and for each its first block, its blocks and a name. The boot block
   (`src/lisa/lboot.s`), the same on both, copies itself under where CP/M

@@ -9,8 +9,8 @@ name: release
 #   cpm68kmac_software.hda   the software disk, bootable
 #   cpm68kmac_diskmaker.hda  System 6.0.8 and CP/M Disk Maker, for a BlueSCSI
 #   cpm68klisa_floppy.dc42   CP/M for the Lisa 2, on a 400K diskette
-#   cpm68klisa_profile.dc42  the same, on a 5MB ProFile
-#   cpm68klisa_software.dc42 the software disk, on a ProFile, for the Lisa 2
+#   cpm68klisa_profile.image  the same, on a 5MB ProFile
+#   cpm68klisa_software.image the software disk, on a ProFile, for the Lisa 2
 # The Mac's CP/M is built with the Monaco 9 font, taken from the System
 # 6.0.8 the hard disk downloads, the Lisa's with its default, the IBM MDA
 # font; both show the tag at boot. The keyboard layout is the Makefile's
@@ -59,4 +59,4 @@ jobs:
           gh release create "$GITHUB_REF_NAME" --draft --verify-tag \
             --title "$GITHUB_REF_NAME" --generate-notes \
             cpm68kmac.dsk cpm68kmac_400.dsk cpm68kmac.hda cpm68kmac_software.hda cpm68kmac_diskmaker.hda \
-            cpm68klisa_floppy.dc42 cpm68klisa_profile.dc42 cpm68klisa_software.dc42
+            cpm68klisa_floppy.dc42 cpm68klisa_profile.image cpm68klisa_software.image

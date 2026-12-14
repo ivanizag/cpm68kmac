@@ -39,8 +39,8 @@ BASCOM and BDS C.
 
 ## On the Lisa 2
 
-`./dmake lisasoft` builds `cpm68klisa_software.dc42`, the same disk for the
-Lisa 2: a 10MB ProFile, as a Disk Copy 4.2 image, with the same six drives,
+`./dmake lisasoft` builds `cpm68klisa_software.image`, the same disk for the
+Lisa 2: a 10MB ProFile, as a `.image`, with the same six drives,
 C: to H:, and the Lisa's CP/M in its first 64K, so the Lisa starts from it
 (see [CP/M-68K on the Lisa 2](lisa.md)). The programs are the same, but
 SETUP and EJECT, which are the Mac's own. DRI's nine distribution disks

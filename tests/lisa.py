@@ -3,7 +3,7 @@
 
     tests/lisa.py --izlisa PATH/TO/headless [--no-build] [--jobs N] [CASE...]
 
-Makes cpm68klisa_floppy.dc42 and cpm68klisa_profile.dc42 with ./dmake
+Makes cpm68klisa_floppy.dc42 and cpm68klisa_profile.image with ./dmake
 lisa (unless --no-build), then, for each case below, starts izlisa's headless frontend
 with a copy of the diskette in the drive, of the ProFile on the parallel
 port, or both.  The parameter memory is blank, and then the boot ROM starts
@@ -30,7 +30,7 @@ import screen
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DISK = os.path.join(ROOT, 'cpm68klisa_floppy.dc42')
-PROFILE = os.path.join(ROOT, 'cpm68klisa_profile.dc42')
+PROFILE = os.path.join(ROOT, 'cpm68klisa_profile.image')
 ROMNAME = 'lisa_boot_rom_h.bin'
 
 BANNER = 'CP/M-68K 1.3 for the Lisa 2'
@@ -134,7 +134,7 @@ def izlisa(binary, romfile, c, script, png, work):
         open(path, 'wb').write(parameter_memory(c['pram']))
         args += ['-pram', path]
     if c['disks'] in ('profile', 'both'):
-        args += ['-profile', 'p.dc42']
+        args += ['-profile', 'p.image']
     if c['disks'] in ('floppy', 'both'):
         args += ['a.dc42']
     r = subprocess.run(args, cwd=work, capture_output=True, text=True)
@@ -146,7 +146,7 @@ def run(name, c, binary, romfile, out):
     shutil.rmtree(work, ignore_errors=True)
     os.makedirs(work)
     shutil.copy(DISK, os.path.join(work, 'a.dc42'))
-    shutil.copy(PROFILE, os.path.join(work, 'p.dc42'))
+    shutil.copy(PROFILE, os.path.join(work, 'p.image'))
     png = os.path.join(work, 'screen.png')
     izlisa(binary, romfile, c, c['script'], png, work)
     if c['then'] is not None:

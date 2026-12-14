@@ -3,7 +3,7 @@
 
   mklisa.py boot LBOOT.O CPM.SYS CPM.NM OUT.BIN TRACKS
   mklisa.py dc42 IN.DSK OUT.DC42 NAME
-  mklisa.py profile OUT.DC42 BOOT.BIN BLOCKS NAME [[CPMNAME=]FILE...]
+  mklisa.py profile OUT.IMAGE BOOT.BIN BLOCKS NAME [[CPMNAME=]FILE...]
 
 boot: the boot tracks, TRACKS of 8K.  LBOOT.O is the AS68 object of
 src/lisa/lboot.s (position independent), the 512-byte block the boot ROM
@@ -26,8 +26,10 @@ tracks).  The partitions are drives C: on (src/lisa/lbios.c); their table
 is at PTABLE in the boot block: 'CPMDRVS!', the count (a word), a word 0,
 then for each the first block and the blocks (longs) and a name of 16
 bytes.  A partition has the format of a Mac SCSI partition of its size
-(tools/cpmhd.py).  The image is Disk Copy 4.2 with the ProFile's 20-byte
-tags, the boot block's saying it starts the Lisa.  profile() makes one
+(tools/cpmhd.py).  The image is a .image, the blocks whole with the
+ProFile's 20-byte tags, the boot block's saying it starts the Lisa, as the
+ProFile emulators of today take it (whole() below); or, named .dc42, Disk
+Copy 4.2.  profile() makes one
 with more partitions: tools/mksoft.py, for the Lisa's software disk.
 """
 import os, struct, sys
@@ -106,6 +108,22 @@ def dc42(raw, out, name, tag=TAG):
     open(out, 'wb').write(bytes(hdr) + data + bytes(tags))
 
 
+def whole(raw, out, tag):
+    """raw, a plain image, as a .image: each block whole, its tag and then
+    its data, from block 0 on, as the ProFile sends them, which is what
+    Cameo/Aphid, ESProFile and ArcaneByte's emulator take (and izlisa).
+    The first block's tag says it is a boot block; the others are zero."""
+    data = open(raw, 'rb').read()
+    if len(data) % 512:
+        raise SystemExit(f'{raw}: not a whole number of blocks')
+    with open(out, 'wb') as f:
+        for i in range(0, len(data), 512):
+            t = bytearray(tag)
+            if i == 0:
+                struct.pack_into('>H', t, 4, BOOTID)
+            f.write(bytes(t) + data[i:i + 512])
+
+
 def profile(out, bootbin, blocks, parts, name):
     """a ProFile image of blocks blocks: the boot area from bootbin, and
     parts, (name, blocks, items), the partitions from the end of the boot
@@ -136,17 +154,19 @@ def profile(out, bootbin, blocks, parts, name):
     for (s, n), (_, _, items) in zip(places, parts):
         if items:
             cpmhd.copyin(raw, None, items, part=(s, n))
-    dc42(raw, out, name, PROTAG)
+    if out.endswith('.image'):
+        whole(raw, out, PROTAG)
+    else:
+        dc42(raw, out, name, PROTAG)
     os.remove(raw)
 
 
 def profile_copyout(path, n, user, name):
     """a file of user area user of partition n of the ProFile image path
-    (Disk Copy 4.2), or None"""
+    (a .image), or None"""
     import cpmhd, tempfile
-    with open(path, 'rb') as f:
-        hdr = f.read(0x54)
-        data = f.read(struct.unpack_from('>I', hdr, 0x40)[0])
+    raw = open(path, 'rb').read()
+    data = b''.join(raw[i + PROTAG:i + PROTAG + 512] for i in range(0, len(raw), PROTAG + 512))
     t = PTABLE + 12 + 24 * n
     start, nblk = struct.unpack_from('>II', data, t)
     with tempfile.NamedTemporaryFile(suffix='.raw') as raw:
@@ -160,7 +180,7 @@ if __name__ == '__main__':
         boot(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5], int(sys.argv[6]))
     elif sys.argv[1:2] == ['dc42'] and len(sys.argv) == 5:
         dc42(sys.argv[2], sys.argv[3], sys.argv[4])
-    elif sys.argv[1:2] == ['profile'] and len(sys.argv) >= 6:
+    elif sys.argv[1:2] == ['profile'] and len(sys.argv) >= 6:       # .image or .dc42
         out, bootbin, blocks, pname = sys.argv[2], sys.argv[3], int(sys.argv[4]), sys.argv[5]
         items = []
         for a in sys.argv[6:]:
