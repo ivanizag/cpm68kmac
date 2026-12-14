@@ -21,7 +21,8 @@
 #define SCRNBASE (*(LONG *)0x110L)      /* the screen, logical */
 
 /* asm glue in lbiosa.s */
-extern WORD kbdget(), fdrw(), fdcmd(), beep();
+extern WORD kbdget(), fdrw(), fdcmd(), fdinit(), prorw(), beep();
+extern BYTE protag[];     /* the tag of the last ProFile block read */
 
 extern LONG cpmbase;
 extern WORD font[];     /* FONT.S, made by tools/lisafont.py */
@@ -473,16 +474,24 @@ LONG cfginfo()
 }
 
 /************************************************************************/
-/*      Disks: A: is the Sony drive, 400K, through the floppy           */
-/*      controller.  A CP/M track is 16 blocks of 512 bytes, 64 sectors */
-/*      of 128; tracks 0-4 hold the boot block and CP/M.  The format is */
-/*      that of the Macintosh 128K's 400K disk, with the tag of the     */
-/*      first block saying it starts the Lisa.                         */
+/*      Disks: the Sony drive, 400K, through the floppy controller,    */
+/*      and the ProFile, on the parallel port.  A: is the one CP/M was  */
+/*      started from, B: the other.  A CP/M track is 16 blocks of 512   */
+/*      bytes, 64 sectors of 128.  The diskette's format is that of the */
+/*      Macintosh 128K's 400K disk, tracks 0-4 the boot block and CP/M; */
+/*      the ProFile's has 4K blocks, tracks 0-7 for the boot block and  */
+/*      CP/M, and as many tracks as the drive has.  The tag of the      */
+/*      first block of either says it starts the Lisa.                  */
 /************************************************************************/
 
-#define NDSK    1
+#define NDSK    2
 #define TRKSZ   8192L
 #define BOOTID  0xaaaa  /* the file id of the boot block's tag */
+#define FLOPPY  0       /* the devices */
+#define PROFILE 1
+#define BOOTDVCE (*(BYTE *)0x1b3)       /* the ROM's: 1 the Sony; 2, or 0
+                                           on a Lisa 2, the ProFile */
+#define PROBLKS 32768   /* a ProFile's blocks we use at most: 16MB */
 
 struct dpb {
         WORD    spt;
@@ -510,14 +519,21 @@ struct dph {
 /*                         spt bsh blm exm  -  dsm  drm  al0  al1 cks off */
 /* 400K: 800 blocks, 50 tracks, 0-4 for the boot block and CP/M */
 struct dpb dpbfl =      {  64,  4, 15,  1,  0, 179,  63, 0x80,  0, 16,  5 };
+/* the ProFile: 4K blocks, 1024 directory entries, tracks 0-7 for the
+   boot block and CP/M; dsm is set from the drive's size, 1199 for 5MB */
+struct dpb dpbpf =      {  64,  5, 31,  1,  0,1199,1023, 0xff,  0,  0,  8 };
 
 BYTE    dirbuf[128];
-BYTE    csv0[16];
-BYTE    alv0[24];
+BYTE    csvfl[16];
+BYTE    alvfl[24];
+BYTE    alvpf[PROBLKS / 64];
 
 struct dph dphtab[NDSK] = {
-        { 0L, {0, 0, 0}, dirbuf, &dpbfl, csv0, alv0 },
+        { 0L, {0, 0, 0}, dirbuf, &dpbfl, csvfl, alvfl },
+        { 0L, {0, 0, 0}, dirbuf, &dpbpf, csvfl, alvpf },
 };
+WORD    dskdev[NDSK] = { FLOPPY, PROFILE };     /* the device of a drive */
+WORD    pfknown;       /* the ProFile's size is known */
 
 WORD    setdsk, settrk, setsec;
 BYTE    *setdma;
@@ -552,15 +568,51 @@ WORD dsk, trk, blk, n, wr;
 REG BYTE *buf;
 {
         REG WORD b, i, tries;
+        REG LONG id;
 
         b = trk * 16 + blk;
         for (i = 0; i < n; i++, b++, buf += 512) {
+                id = b == 0 ? (LONG)BOOTID : 0L;
                 for (tries = 0; ; tries++) {
-                        if (fdrw((LONG)wr, trksec(b), buf,
-                            b == 0 ? (LONG)BOOTID : 0L) == 0) break;
+                        if (dskdev[dsk] == PROFILE) {
+                                if (prorw((LONG)wr, (LONG)b, buf, id) == 0)
+                                        break;
+                        } else if (fdrw((LONG)wr, trksec(b), buf, id) == 0)
+                                break;
                         if (tries == 2) return 0;
                 }
         }
+        return 1;
+}
+
+/* the ProFile's size, from its spare table, the block $FFFFFF: the name
+   ("PROFILE" and the rest of 13 bytes), the device number (3), the
+   firmware (2), then the blocks (3).  Where the table starts, in the tag
+   or in the data, is looked for; a drive that answers no table is taken
+   for 5MB.  Returns 0 if there is no drive, or it does not answer. */
+BYTE    spare[532];     /* the spare table: tag and data */
+
+prosize()
+{
+        REG BYTE *p;
+        REG LONG n;
+        REG WORD i;
+
+        if (prorw(0L, 0xffffffL, &spare[20], 0L) != 0) return 0;
+        for (i = 0; i < 20; i++) spare[i] = protag[i];
+        n = 9728;
+        for (p = spare; p < &spare[532 - 21]; p++)
+                if (p[0] == 'P' && p[1] == 'R' && p[2] == 'O' &&
+                    p[3] == 'F' && p[4] == 'I' && p[5] == 'L' && p[6] == 'E') {
+                        n = ((LONG)(p[18] & 0xff) << 16) |
+                            ((LONG)(p[19] & 0xff) << 8) | (LONG)(p[20] & 0xff);
+                        break;
+                }
+        if (n > PROBLKS) n = PROBLKS;
+        if (n < 16 * 16) return 0;
+        /* 4K blocks after the 8 tracks of the boot block and CP/M */
+        dpbpf.dsm = (WORD)((n / 16 - 8) * 2 - 1);
+        pfknown = 1;
         return 1;
 }
 
@@ -680,6 +732,7 @@ WORD dsk, flags;
         REG WORD i;
 
         if (dsk < 0 || dsk >= NDSK) return 0L;
+        if (dskdev[dsk] == PROFILE && !pfknown && !prosize()) return 0L;
         setdsk = dsk;
         if (!(flags & 1))
                 for (i = 0; i < NBUF; i++)
@@ -698,7 +751,7 @@ WORD dsk;
 {
         REG WORD i;
 
-        if (dsk != 0) return -1L;
+        if (dsk < 0 || dsk >= NDSK || dskdev[dsk] != FLOPPY) return -1L;
         for (i = 0; i < NBUF; i++)
                 if (tbval[i] && tbdsk[i] == dsk) {
                         flush1(i);
@@ -753,9 +806,18 @@ biosinit()
         memtab.tpalen = hi - lo;
 
         cfgsys = cpmbase;
+        if (BOOTDVCE != 1) {    /* started from the ProFile: it is A: */
+                dskdev[0] = PROFILE;
+                dskdev[1] = FLOPPY;
+                dphtab[0].dpbp = &dpbpf;
+                dphtab[0].alvp = alvpf;
+                dphtab[1].dpbp = &dpbfl;
+                dphtab[1].alvp = alvfl;
+        }
         scrn = (BYTE *)(SCRNBASE + (LONG)YOFF * RB);
         clrscr();
         initdsks();
+        fdinit();
         prints("CP/M-68K 1.3 for the Lisa 2, cpm68kmac ");
         prints(version);
         prints("\r\nhttps://github.com/ivanizag/cpm68kmac\r\n");
@@ -765,6 +827,8 @@ biosinit()
         printd((WORD)(memtab.tpalen >> 10));
         prints("K\r\n");
         prints("The Apple key is Control, ESC is Clear or Apple-[\r\n");
+        if (dskdev[0] == PROFILE)
+                prints("Started from the ProFile: it is A:, the diskette B:\r\n");
 }
 
 /************************************************************************/

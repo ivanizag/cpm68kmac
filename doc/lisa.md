@@ -1,10 +1,10 @@
 # CP/M-68K on the Lisa 2
 
 A first port of CP/M-68K to the Apple Lisa 2 (the Lisa 2/5, boot ROM
-revision H), from a 400K Sony diskette. It shares the CCP and BDOS, the
-build, the console and the disk buffering with the Macintosh port; the boot
-block and the BIOS are its own, in `src/lisa`. It has been run only on the
-[izlisa](https://github.com/ivanizag/izlisa) emulator so far.
+revision H), from a 400K Sony diskette or a ProFile. It shares the CCP and
+BDOS, the build, the console and the disk buffering with the Macintosh port;
+the boot block and the BIOS are its own, in `src/lisa`. It has been run only
+on the [izlisa](https://github.com/ivanizag/izlisa) emulator so far.
 
 <img src="images/lisa.png" width="720" alt="CP/M-68K started from a diskette on a Lisa 2, after DIR and STAT">
 
@@ -14,17 +14,23 @@ block and the BIOS are its own, in `src/lisa`. It has been run only on the
 ./dmake lisa
 ```
 
-This writes `cpm68klisa.dc42`, a Disk Copy 4.2 image of a 400K diskette.
-In izlisa, with no ProFile and the parameter memory blank, the boot ROM
-starts it by itself:
+This writes two Disk Copy 4.2 images: `cpm68klisa_floppy.dc42`, a 400K
+diskette, and `cpm68klisa_profile.dc42`, a 5MB ProFile, with the same CP/M and
+the same programs. In izlisa, with the parameter memory blank, the boot ROM
+starts the ProFile if there is one, and the diskette if not:
 
 ```
-izlisa -pram "" cpm68klisa.dc42
+izlisa -pram "" cpm68klisa_floppy.dc42
+izlisa -pram "" -profile cpm68klisa_profile.dc42
+izlisa -pram "" -profile cpm68klisa_profile.dc42 cpm68klisa_floppy.dc42
 ```
 
-With a ProFile or a startup disk in the parameter memory, choose the
-diskette at the boot menu: Apple-3 (Startup From), then Apple-2. A Floppy
-Emu in Lisa mode should take the image as it is; that has not been tried.
+CP/M calls A: the disk it started from and B: the other: started from the
+ProFile, the diskette is B:, and the other way round. To start from the
+diskette with a ProFile there too, choose it as the startup disk in the
+parameter memory, or at the boot menu: Apple-3 (Startup From), then
+Apple-2. A Floppy Emu in Lisa mode should take the diskette image as it
+is, and an X/ProFile or IDEFile the ProFile's; neither has been tried.
 
 `VERSION` works as for the Mac (see [Building](building.md)). `FONT`
 chooses the console font, which `tools/lisafont.py` writes for the Lisa:
@@ -45,7 +51,8 @@ chooses the console font, which `tools/lisafont.py` writes for the Lisa:
 
 ## What works
 
-- **The boot**, from the Sony drive, with 512K, 1MB, 1.5MB or 2MB.
+- **The boot**, from the Sony drive or the ProFile, with 512K, 1MB, 1.5MB
+  or 2MB.
 - **The console**: 80x24, with the same escapes as on the Mac (VT52 and some
   of the H19's, see [What is supported](supported.md)). The Lisa's pixels
   are two wide for three high, so the font is one drawn 9 pixels wide for
@@ -54,36 +61,48 @@ chooses the console font, which `tools/lisafont.py` writes for the Lisa:
 - **The keyboard**, US layout. The Lisa has no Control and no Escape key:
   the Apple key is Control, and so is Option; ESC is Clear, on the keypad,
   or Apple-[.
-- **The disk**: A:, the Sony drive, read and written, 400K. Its format is
+- **The diskette**, the Sony drive, read and written, 400K. Its format is
   that of the Mac's 400K disk (`mac400` in `tools/diskdefs`): 50 tracks of
   8K, the first 5 for the boot block and CP/M, 64 directory entries, 2K
   blocks, 358K for files.
+- **The ProFile**, on the built-in parallel port, read and written. Its
+  format (`profile`) has 4K blocks and 1024 directory entries, and 8 tracks
+  (64K) for the boot block and CP/M; the image is 5MB, 4,800K for files.
+  The BIOS asks the drive its size (its spare table), so on a 10MB ProFile
+  the same disk has 9,664K. A drive is one CP/M drive, up to 16MB. With no
+  ProFile, B: is a select error.
 - **The TPA** runs from the end of CP/M up to the screen, whatever the
-  memory: 932K on a 1MB Lisa.
+  memory: 929K on a 1MB Lisa.
 - **The programs** of the Mac's 400K disk: PIP, STAT, SD, INIT, DDT, ED,
   DUMP, MORE and FIND.
 
 ## Not yet
 
-- **The ProFile**, and the hard disk drives it would give.
+- **More drives**: the ProFiles of a parallel card, and the Widget of the
+  Lisa 2/10.
 - **The serial ports**: LIST and PUNCH send nothing, READER gives ^Z.
 - **Key repeat**: the Lisa keyboard does not repeat keys, and CP/M doesn't
   either yet.
 - **Other layouts**, and SETUP and EJECT: the Lisa's BIOS keeps its settings
   as the Mac's does, but there is no SETUP for it yet.
-- **A release image**: `cpm68klisa.dc42` is not in the releases.
+- **Release images**: `cpm68klisa_floppy.dc42` and `cpm68klisa_profile.dc42`
+  are not in the releases.
 - **Real hardware**: nothing has been tried on a real Lisa.
 
 ## How it works
 
-- **The boot.** The boot ROM reads the first block of the diskette, sector
-  0 of track 0, with its 12-byte tag, to `$20000`, and jumps there if the
-  tag's file id (bytes 4-5) is `$AAAA`. The tags are not in a plain image:
-  `tools/mklisa.py` makes the Disk Copy 4.2 image with the first block's
-  tag set. The boot block (`src/lisa/lboot.s`) copies itself under where
-  CP/M goes, loads CP/M from the blocks that follow with the ROM's own
-  sector read (`TWGREAD`, at `$FE0094` in its jump table), clears CP/M's bss
-  and jumps to it.
+- **The boot.** The boot ROM reads the first block of the diskette (sector
+  0 of track 0, with its 12-byte tag) or of the ProFile (with a 20-byte
+  tag) to `$20000`, and jumps there if the tag's file id (bytes 4-5) is
+  `$AAAA`. The tags are not in a plain image: `tools/mklisa.py` makes the
+  Disk Copy 4.2 images with the first block's tag set. The boot block
+  (`src/lisa/lboot.s`), the same on both, copies itself under where CP/M
+  goes and loads CP/M from the blocks that follow with the ROM's own read,
+  `TWGREAD` or `PROREAD` (at `$FE0094` and `$FE0090` in its jump table),
+  then clears CP/M's bss and jumps to it. The ROM leaves the device it
+  started in `BOOTDVCE` (`$1B3`): 1 for the Sony, and 2 for the ProFile,
+  or 0 when the parameter memory names device 0, which a Lisa 2 takes for
+  the ProFile too.
 - **Memory.** The ROM maps the memory from 0 and leaves the screen's
   address at `$110`, the top 32K. CP/M is linked at `$2000`, above the
   ROM's low memory, with its stack under it; the TPA starts at its end,
@@ -99,7 +118,21 @@ chooses the console font, which `tools/lisafont.py` writes for the Lisa:
   processor at `$FCC001`. The BIOS reads and writes sectors as the ROM's
   `TWGREAD` reads them: the drive, side, sector and track, the function, the
   go byte `$81`, then FDIR on VIA1 for the end. A write gives the sector a
-  tag of zeros, and the boot block's tag its `$AAAA`.
+  tag of zeros, and the boot block's tag its `$AAAA`. As it starts, the
+  BIOS enables the controller's interrupts for the Sony as the ROM does
+  before it starts a diskette, which it has not done when it started the
+  ProFile.
+- **The ProFile.** It talks on the parallel port VIA, at `$FCD901`: the
+  bytes on port A, the handshake on port B (BSY, CMD, DIR, the cable's
+  OCD). The BIOS follows the ROM's `PROREAD`, with its timeouts and retries:
+  CMD low, the drive replies `$01`, the Lisa answers `$55`; the six bytes
+  of the command (read or write, the block, retries 10, sparing threshold
+  3); CMD low again, the reply is the command plus 2. A read then takes 4
+  status bytes, the 20 of the tag and the 512 of the data. The ROM never
+  writes: a write sends the tag and the data, lowers CMD for the reply
+  `$06`, waits while the drive writes, and takes the status. Interrupts
+  are off during a transfer, as in the ROM. The drive's size is in its
+  spare table, block `$FFFFFF`.
 - **The beep** is the ROM's `TONE`, at `$FE00B8`, with the boot menu's
   pitch, length and volume.
 

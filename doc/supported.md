@@ -1,10 +1,10 @@
 # What is supported
 
-**Machine.** A Macintosh Plus with 1MB of memory or more, its 800K
-floppy drives, and SCSI disks. CP/M sits at `$E8000`, just under 1MB; the TPA runs from the
-top of the Mac system heap up to CP/M, about 900K.
+**Machine.** A Macintosh Plus with 1MB of memory or more, its 800K floppy
+drives, and SCSI disks. CP/M sits at `$E8000`, just under 1MB; the TPA runs
+from the top of the Mac system heap up to CP/M, about 900K.
 
-The 400K disk (`cpm68k400.dsk`, `make disk400`) is for the Macintosh 128K
+The 400K disk (`cpm68kmac_400.dsk`, `make disk400`) is for the Macintosh 128K
 and 512K, with the 64K ROM and a 400K drive, and starts on a Plus too. CP/M
 sits just under the screen of a 128K, from about `$F900` to `$1A700`, and
 the TPA, from the system heap up to it, is about 40K. That BIOS has no
@@ -18,19 +18,20 @@ ESC is Command-[.
 drives. When CP/M starts from the external drive, as from a Floppy Emu with
 the internal drive empty, A: is the external drive and B: the internal one,
 and the boot screen says so: CP/M goes on with the disk it started from, and
-`SETUP` saves there. A disk is 1600 blocks of 512 bytes, seen as 100 tracks of 64 128-byte
-sectors. Tracks 0-7 hold the Mac boot blocks and CP/M, which leaves 732K
-for files and 128 directory entries. `tools/diskdefs` describes the format
-to cpmtools (`-f mac800`), so you can copy files to and from images with
-`cpmcp` and `cpmls`. The 800K disk does not read 400K disks.
+`SETUP` saves there. A disk is 1600 blocks of 512 bytes, seen as 100 tracks
+of 64 128-byte sectors. Tracks 0-7 hold the Mac boot blocks and CP/M, which
+leaves 732K for files and 128 directory entries. `tools/diskdefs` describes
+the format to cpmtools (`-f mac800`), so you can copy files to and from
+images with `cpmcp` and `cpmls`. The 800K disk does not read 400K disks.
 
 The 400K disk is single-sided: 800 blocks, 50 tracks. Tracks 0-4 hold the
 boot blocks and CP/M, which leaves 360K for files and 64 directory entries
 (`-f mac400`). Its CP/M reads only 400K disks, in either drive.
 
 Drives C: to H: are the `CPM68K` partitions on SCSI disks, up to 64M each
-(see [The disk format](how-it-works.md#the-disk-format)). CP/M has no folders: each drive has one
-directory, split into user areas 0 to 15 (`USER n`).
+(see [The disk format](how-it-works.md#the-disk-format)). CP/M has no
+folders: each drive has one directory, split into user areas 0 to 15
+(`USER n`).
 
 **Console.** 80 columns by 24 lines on the 512x342 screen, with the
 ISO 8859-1 character set. It understands BS, TAB, CR, LF, FF and ^Z
@@ -106,9 +107,9 @@ the floppy and on SCSI drives.
   goes on. Starting the Mac with the mouse button held down also ejects
   the floppies.
 - Command-Shift-1 and Command-Shift-2 eject the disk in the internal or the
-  external drive whenever a program reads the keyboard, as on the Mac. CP/M is not told: after
-  putting in another disk, press ^C at the prompt so that it reads the new
-  one. `EJECT` does that by itself.
+  external drive whenever a program reads the keyboard, as on the Mac. CP/M
+  is not told: after putting in another disk, press ^C at the prompt so that
+  it reads the new one. `EJECT` does that by itself.
 - `PIP`, `STAT`, `ED`, `DDT`, `DUMP`, `COPY`, `INIT`, `SD`, `RELOC`, `MORE`
   and `FIND` are DRI's utilities, from the CP/M-68K 1.3 distribution.
 - `ME` is MicroEMACS, Dave Conroy's Emacs-like editor (keys in `ME.TXT`).

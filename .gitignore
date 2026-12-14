@@ -1,12 +1,13 @@
 # Everything the build and the test runs make: ./dmake clean removes part
 # of it, and all of it can be made again
 /build/
-/cpm68k.dsk
-/cpm68k400.dsk
-/cpm68klisa.dc42
-/cpm68kdiskmaker.hda
-/cpm68k.hda
-/cpm68ksoft.hda
+/cpm68kmac.dsk
+/cpm68kmac_400.dsk
+/cpm68klisa_floppy.dc42
+/cpm68klisa_profile.dc42
+/cpm68kmac_diskmaker.hda
+/cpm68kmac.hda
+/cpm68kmac_software.hda
 *.tmp
 *.new
 

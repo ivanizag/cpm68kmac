@@ -8,7 +8,7 @@ of make hddiskmaker, with CP/M Disk Maker in place of the Finder so that the Mac
 starts it.  Boots it, puts a blank 800K floppy in the internal drive, presses
 Return, and waits: the program formats the floppy, writes the CP/M image,
 reads it back and ejects it.  Then the floppy has to be byte for byte
-cpm68k.dsk.
+cpm68kmac.dsk.
 
 Needs izmac's headless frontend with the -insert option.  The run leaves its
 files in build/makerrun: the floppy (floppy.dsk) and the screen at the end
@@ -62,8 +62,8 @@ def main():
         print('FAIL izmac: see %s/izmac.log' % a.out)
         sys.exit(1)
 
-    same = open(floppy, 'rb').read() == open(os.path.join(ROOT, 'cpm68k.dsk'), 'rb').read()
-    print('%s the floppy CP/M Disk Maker wrote %s cpm68k.dsk'
+    same = open(floppy, 'rb').read() == open(os.path.join(ROOT, 'cpm68kmac.dsk'), 'rb').read()
+    print('%s the floppy CP/M Disk Maker wrote %s cpm68kmac.dsk'
           % ('PASS' if same else 'FAIL', 'is' if same else 'is not'))
     print('OK' if same else 'FAILED: see %s (floppy.dsk, screen.png)' % a.out)
     sys.exit(0 if same else 1)

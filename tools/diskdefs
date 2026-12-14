@@ -23,3 +23,18 @@ diskdef mac400
   boottrk 5
   os 2.2
 end
+
+# CP/M-68K on a 5MB ProFile of the Lisa 2 (make lisa): its 9728 blocks of
+# 512 bytes seen as 608 tracks of 64 128-byte sectors; tracks 0-7 hold the
+# boot block and CP/M.  The BIOS sizes the drive from its spare table, so a
+# 10MB ProFile takes this disk too, and has the more room.
+diskdef profile
+  seclen 128
+  tracks 608
+  sectrk 64
+  blocksize 4096
+  maxdir 1024
+  skew 0
+  boottrk 8
+  os 2.2
+end

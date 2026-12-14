@@ -1,9 +1,12 @@
 *	lboot.s -- Lisa 2 boot block for CP/M-68K
 *
-*	The Lisa boot ROM reads the first block of the diskette, sector 0
-*	of track 0, to $20000, and jumps there if the file id of its tag is
-*	$AAAA.  This block loads CP/M from the blocks that follow, with the
-*	ROM's own sector read (TWGREAD, in its jump table), and jumps to it.
+*	The Lisa boot ROM reads the first block of the diskette (sector 0
+*	of track 0) or of the ProFile to $20000, and jumps there if the file
+*	id of its tag is $AAAA.  This block loads CP/M from the blocks that
+*	follow, with the ROM's own read (TWGREAD or PROREAD, in its jump
+*	table), and jumps to it.  The ROM leaves the device it started in
+*	BOOTDVCE: 1 is the Sony (the lower drive); 2, or 0 on a Lisa 2, the
+*	ProFile, whose blocks follow in order.
 *
 *	CP/M goes low in memory, from sysbase, and may reach past $20000:
 *	first this block copies itself under CP/M, with the stack under it,
@@ -19,6 +22,8 @@ bssadr:	.dc.l	0		* bss of CP/M, cleared here
 bsslen:	.dc.l	0		* its length in longs
 *
 twgread	.equ	$fe0094		* the ROM's TWGREAD, in its jump table
+proread	.equ	$fe0090		*   and PROREAD
+bootdvce .equ	$1b3		* the device the ROM started: 1 the Sony
 diskmem	.equ	$fcc001		* the floppy controller's shared memory
 *
 start:	move	#$2700,sr	* nothing comes in while we load
@@ -42,6 +47,8 @@ go:	move.l	sysbase(pc),a5
 	move.l	syslen(pc),d4
 	lsr.l	#8,d4
 	lsr.l	#1,d4		* blocks
+	cmp.b	#1,bootdvce
+	bne	pro
 	clr.l	d5		* track 0
 	moveq	#1,d6		* sector 1: right after this block
 	moveq	#12,d7		* tracks 0-15 have 12 sectors
@@ -76,6 +83,26 @@ rd2:	add.l	#512,a5
 	subq.l	#1,d4
 	bra	next
 *
+*	the ProFile: D5 = the block, from 1; D6 = blocks left.  PROREAD
+*	keeps D2-D7 and A1-A6.
+*
+pro:	move.l	d4,d6
+	moveq	#1,d5
+pr1:	tst.l	d6
+	beq	loaded
+	lea	tag(pc),a1
+	move.l	a5,a2
+	move.l	d5,d1
+	move.l	#$1200000,d2	* timeout, the ROM's for the boot
+	moveq	#10,d3		* retries
+	moveq	#3,d4		* sparing threshold
+	jsr	proread
+	bcs	fail
+	add.l	#512,a5
+	addq.l	#1,d5
+	subq.l	#1,d6
+	bra	pr1
+*
 loaded:	move.l	bssadr(pc),a0
 	move.l	bsslen(pc),d0
 	bra	clrnext
@@ -90,5 +117,5 @@ fail:	move.w	d0,d7		* leave the error in D7 for the debugger
 hang:	bra	hang
 *
 	.even
-tag:	.ds.b	12		* the tags of the sectors read
+tag:	.ds.b	20		* the tags of the sectors read
 	.end

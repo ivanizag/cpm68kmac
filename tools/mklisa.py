@@ -3,6 +3,7 @@
 
   mklisa.py boot LBOOT.O CPM.SYS CPM.NM OUT.BIN TRACKS
   mklisa.py dc42 IN.DSK OUT.DC42 NAME
+  mklisa.py profile IN.DSK OUT.DC42 NAME
 
 boot: the boot tracks, TRACKS of 8K.  LBOOT.O is the AS68 object of
 src/lisa/lboot.s (position independent), the 512-byte block the boot ROM
@@ -16,6 +17,9 @@ dc42: a 400K image, as cpmtools makes it, as a Disk Copy 4.2 image with
 the 12-byte tags of the Sony: those of the first block say it is a boot
 block (file id $AAAA, in bytes 4-5), or the boot ROM won't start it.
 The others are zero.  A Floppy Emu takes the image as it is.
+
+profile: the same for a ProFile, whose blocks have tags of 20 bytes, from
+an image of any number of blocks (cpmtools' profile, 5MB).
 """
 import struct, sys
 sys.path.insert(0, __file__.rsplit('/', 1)[0])
@@ -26,6 +30,7 @@ PARAMS = 2                  # sysbase, syslen, bssadr, bsslen in lboot.s,
 BOOTID = 0xaaaa
 TAG = 12
 BLOCKS = 800
+PROTAG = 20
 
 
 def boot(bootobj, sysfile, nmfile, out, tracks):
@@ -67,11 +72,13 @@ def checksum(data):
     return s
 
 
-def dc42(raw, out, name):
+def dc42(raw, out, name, tag=TAG):
     data = open(raw, 'rb').read()
-    if len(data) != BLOCKS * 512:
+    if tag == TAG and len(data) != BLOCKS * 512:
         raise SystemExit(f'{raw}: not a 400K image')
-    tags = bytearray(BLOCKS * TAG)
+    if len(data) % 512:
+        raise SystemExit(f'{raw}: not a whole number of blocks')
+    tags = bytearray(len(data) // 512 * tag)
     struct.pack_into('>H', tags, 4, BOOTID)
     n = name.encode('latin-1')[:63]
     hdr = bytearray(84)
@@ -79,7 +86,7 @@ def dc42(raw, out, name):
     hdr[1:1 + len(n)] = n
     # the checksum of the tags leaves out the first block's
     struct.pack_into('>IIIIBBH', hdr, 64, len(data), len(tags), checksum(data),
-                     checksum(tags[TAG:]), 0, 2, 0x0100)
+                     checksum(tags[tag:]), 0, 2, 0x0100)
     open(out, 'wb').write(bytes(hdr) + data + bytes(tags))
 
 
@@ -88,5 +95,7 @@ if __name__ == '__main__':
         boot(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5], int(sys.argv[6]))
     elif sys.argv[1:2] == ['dc42'] and len(sys.argv) == 5:
         dc42(sys.argv[2], sys.argv[3], sys.argv[4])
+    elif sys.argv[1:2] == ['profile'] and len(sys.argv) == 5:
+        dc42(sys.argv[2], sys.argv[3], sys.argv[4], PROTAG)
     else:
         raise SystemExit(__doc__)

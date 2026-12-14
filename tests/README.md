@@ -126,16 +126,16 @@ It takes about 10 seconds. The files of the run are in `build/selfhost`.
 tests/maker.py --izmac PATH/TO/headless
 ```
 
-This checks the Mac application of the hard disk image (`make hddiskmaker`), which
-writes the CP/M boot disk on a floppy.
+This checks the Mac application of the hard disk image (`make hddiskmaker`),
+which writes the CP/M boot disk on a floppy.
 
-- `./dmake build/maker/TEST.HDA` makes the hard disk of `make hddiskmaker`, with CP/M
-  Disk Maker in the System Folder in place of the Finder. The Mac starts it
-  by itself, and the test needs no mouse to open it.
+- `./dmake build/maker/TEST.HDA` makes the hard disk of `make hddiskmaker`,
+  with CP/M Disk Maker in the System Folder in place of the Finder. The Mac
+  starts it by itself, and the test needs no mouse to open it.
 - The script boots it, puts a blank 800K floppy in the internal drive with
   izmac's `-insert` option once the program is running, and types Return.
 - The program formats the floppy, writes the image, reads it back and
-  ejects it. The script then checks that the floppy is `cpm68k.dsk` byte
+  ejects it. The script then checks that the floppy is `cpm68kmac.dsk` byte
   for byte.
 
 The files of the run are in `build/makerrun`.
@@ -146,19 +146,19 @@ The files of the run are in `build/makerrun`.
 tests/disk400.py --izmac PATH/TO/headless [CASE...]
 ```
 
-This checks `cpm68k400.dsk` (`make disk400`) on the models of izmac 1.6:
+This checks `cpm68kmac_400.dsk` (`make disk400`) on the models of izmac 1.6:
 the 128K, the 512K and the Plus. Each case starts the model from a copy of
 the disk, types commands and reads the screen back with
 [screen.py](screen.py), as the software disk's test below does. On the 128K
 it lists the disk, copies a file with PIP and runs the copy, writes a file
-with ED and dumps it, and saves a setting with SETUP and starts again to
-see it. Two cases start from the external drive with the internal one
-empty, as from a Floppy Emu: the 800K disk on the Plus and the 400K one on
-the 128K, which have to make the external drive A: and save the settings
-there. izmac keeps a disk with no boot blocks out of the internal drive
-until the Finder runs, which it never does here, so an empty image in the
-internal drive leaves it empty. The ROMs of the 128K and the 512K are
-downloaded and kept as the Plus's is ([macrom.py](macrom.py)). The cases leave their screens in
+with ED and dumps it, and saves a setting with SETUP and starts again to see
+it. Two cases start from the external drive with the internal one empty, as
+from a Floppy Emu: the 800K disk on the Plus and the 400K one on the 128K,
+which have to make the external drive A: and save the settings there. izmac
+keeps a disk with no boot blocks out of the internal drive until the Finder
+runs, which it never does here, so an empty image in the internal drive
+leaves it empty. The ROMs of the 128K and the 512K are downloaded and kept
+as the Plus's is ([macrom.py](macrom.py)). The cases leave their screens in
 `build/disk400run/NAME`.
 
 ## The Lisa 2
@@ -167,18 +167,30 @@ downloaded and kept as the Plus's is ([macrom.py](macrom.py)). The cases leave t
 tests/lisa.py --izlisa PATH/TO/headless [CASE...]
 ```
 
-This checks `cpm68klisa.dc42` (`make lisa`) in
-[izlisa](https://github.com/ivanizag/izlisa), the Lisa 2 emulator, with its
-headless frontend (`go build -o headless ./frontend/headless` in izlisa, or
-set `IZLISA_HEADLESS`). Each case starts the Lisa from a copy of the
-diskette with a blank parameter memory and no ProFile, so the boot ROM
-starts the diskette by itself. It runs an izlisa script (`type=dir|`,
+This checks `cpm68klisa_floppy.dc42` and `cpm68klisa_profile.dc42`
+(`make lisa`) in [izlisa](https://github.com/ivanizag/izlisa), the Lisa 2
+emulator, with its headless frontend
+(`go build -o headless ./frontend/headless` in izlisa, or set
+`IZLISA_HEADLESS`). Each case starts the Lisa from copies of the diskette,
+the ProFile or both. The parameter memory is blank, so the boot ROM starts
+the ProFile if there is one and the diskette if not; or it names the Sony,
+to start the diskette with a ProFile there; or it is zeros, device 0, which
+a Lisa 2 takes for the ProFile. It runs an izlisa script (`type=dir|`,
 `key=Apple+Z` and frame counts) and reads the screen back with
 [screen.py](screen.py), which reads its 9-pixel cells against the font the
-diskette was built with (`build/lisa/FONT.S`). The cases list
-the disk, copy a program with PIP and run the copy, then start again to see
-it is still there, write a file with ED (Apple-Z for Control-Z) and dump it,
-and start with 512K and 2MB to see the TPA follow the memory. The Lisa boot
+diskette was built with (`build/lisa/FONT.S`). The cases:
+
+- from the diskette: list it, copy a program with PIP and run the copy,
+  then start again to see it is still there; write a file with ED (Apple-Z
+  for Control-Z) and dump it; start with 512K and 2MB to see the TPA follow
+  the memory; select B: with no ProFile, a select error;
+- from the ProFile: list it, see it is A:; copy a program with PIP, run it
+  and find it after starting again; read the diskette as B:; start from it
+  with a parameter memory of zeros;
+- from the diskette with a ProFile there: copy onto B:, the ProFile, run
+  the copy from there, and find it after starting again.
+
+The Lisa boot
 ROM is Apple's: izlisa downloads it from Bitsavers the first time, into
 `~/.cache/cpm68mac/lisa`. The boot ROM's memory test is slow, so a case takes
 some 40 emulated seconds; they run in parallel, in a few seconds, and leave
@@ -190,13 +202,13 @@ their screens in `build/lisarun/NAME`.
 tests/softhd.py --izmac PATH/TO/headless [--make] [CASE...]
 ```
 
-This checks `cpm68ksoft.hda` (`make softhd`). Each case starts the Mac from
-the software disk alone, with no floppy, which also checks that the disk is
-bootable (`src/hdboot`). It then types a command, and reads the
-screen back as text with [screen.py](screen.py). screen.py matches each
-6x14 cell against the glyphs of `src/bios/font.s`. The case passes if the
-text it expects is on the screen. The cases run in parallel, one izmac
-each, and leave their screens in `build/softrun/NAME`.
+This checks `cpm68kmac_software.hda` (`make softhd`). Each case starts the
+Mac from the software disk alone, with no floppy, which also checks that the
+disk is bootable (`src/hdboot`). It then types a command, and reads the
+screen back as text with [screen.py](screen.py). screen.py matches each 6x14
+cell against the glyphs of `src/bios/font.s`. The case passes if the text it
+expects is on the screen. The cases run in parallel, one izmac each, and
+leave their screens in `build/softrun/NAME`.
 
 They compile and run a program with each compiler. They also start each
 game, and save a file from WordStar and type it back. `--make` also runs

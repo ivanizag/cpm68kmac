@@ -24,7 +24,7 @@ M68     = cd $(B) && m68
 TOOLS   = AS68.68K AS68SYMB.DAT CP68.68K C068.68K C168.68K LO68.68K NM68.68K
 DIST_FILES = $(DIST)/DISK8/CPMLIB $(DIST)/DISK3/CLIB $(DIST)/DISK1/RELOC.REL
 
-DISK    = cpm68k.dsk
+DISK    = cpm68kmac.dsk
 ME      = build/me
 TE      = build/te
 # files from the distribution put on the boot diskette.  The .REL ones go
@@ -47,13 +47,13 @@ BOOTTRKS = 8
 CPMTOP   =
 BIOSDEFS =
 
-# make disk400, which is make SMALL=1 cpm68k400.dsk: CP/M for the
+# make disk400, which is make SMALL=1 cpm68kmac_400.dsk: CP/M for the
 # Macintosh 128K and 512K, on a 400K disk.  Its BIOS (bios.c with SMALL)
 # has no SCSI and one track buffer, and CP/M ends where the screen of a
 # 128K starts.  The disk has the programs that fit it, and the 128K.
 ifeq ($(SMALL),1)
 B        = build/sys400
-DISK     = cpm68k400.dsk
+DISK     = cpm68kmac_400.dsk
 DISKFMT  = mac400
 DISKSIZE = 409600
 BOOTTRKS = 5
@@ -66,15 +66,16 @@ DISKFILES = $(B)/PIP.REL $(DIST)/DISK1/STAT.REL $(DIST)/DISK1/SD.REL \
 DISKTEXT =
 endif
 
-# make lisa, which is make LISA=1 cpm68klisa.dc42: CP/M for the Lisa 2, on
-# a 400K Sony diskette, as a Disk Copy 4.2 image with the tags the Lisa
-# boot ROM wants (tools/mklisa.py).  Its own boot block and BIOS
+# make lisa, which is make LISA=1 cpm68klisa_floppy.dc42
+# cpm68klisa_profile.dc42: CP/M for the Lisa 2, on a 400K Sony diskette and
+# on a 5MB ProFile, as Disk Copy 4.2 images with the tags the Lisa boot ROM
+# wants (tools/mklisa.py).  Its own boot block and BIOS
 # (src/lisa); CP/M goes low, at LISABASE, and the TPA runs from its end
 # up to the screen, whatever the memory.
 LISABASE = 2000
 ifeq ($(LISA),1)
 B        = build/lisa
-DISK     = cpm68klisa.dc42
+DISK     = cpm68klisa_floppy.dc42
 DISKFMT  = mac400
 DISKSIZE = 409600
 BOOTTRKS = 5
@@ -94,10 +95,10 @@ endif
 all: $(DISK)
 
 disk400:
-	$(MAKE) SMALL=1 cpm68k400.dsk
+	$(MAKE) SMALL=1 cpm68kmac_400.dsk
 
 lisa:
-	$(MAKE) LISA=1 cpm68klisa.dc42
+	$(MAKE) LISA=1 cpm68klisa_floppy.dc42 cpm68klisa_profile.dc42
 
 $(B)/.tools:
 	mkdir -p $(B)
@@ -271,6 +272,23 @@ $(DISK): $(B)/BOOTTRK.BIN tools/diskdefs tools/mklisa.py $(DISKFILES)
 	truncate -s $(DISKSIZE) $(B)/LISA.DSK
 	cd tools && cpmls -f $(DISKFMT) ../$(B)/LISA.DSK
 	python3 tools/mklisa.py dc42 $(B)/LISA.DSK $@ 'CP/M-68K for the Lisa'
+
+# the ProFile, 5MB: the same boot block and CP/M, in 8 tracks, and the
+# same programs
+PROTRKS  = 8
+$(B)/PROTRK.BIN: tools/mklisa.py $(B)/LBOOT.O $(B)/CPM.SYS
+	python3 tools/mklisa.py boot $(B)/LBOOT.O $(B)/CPM.SYS $(B)/CPM.NM $@ $(PROTRKS)
+
+cpm68klisa_profile.dc42: $(B)/PROTRK.BIN tools/diskdefs tools/mklisa.py $(DISKFILES)
+	rm -f $(B)/PROFILE.DSK
+	cd tools && mkfs.cpm -f profile -b ../$(B)/PROTRK.BIN ../$(B)/PROFILE.DSK
+	for f in $(DISKFILES); do \
+	  n=$$(basename $$f .REL); n=$${n%.68K}.68K; \
+	  (cd tools && cpmcp -f profile ../$(B)/PROFILE.DSK ../$$f 0:$$n) || exit 1; \
+	done
+	truncate -s $$((9728 * 512)) $(B)/PROFILE.DSK
+	cd tools && cpmls -f profile ../$(B)/PROFILE.DSK
+	python3 tools/mklisa.py profile $(B)/PROFILE.DSK $@ 'CP/M-68K ProFile'
 else
 # Link the BIOS with DRI's CCP+BDOS library, then fix it at CPMBASE
 $(B)/CPM.SYS: $(B)/BIOSA.O $(B)/BIOS.O $(B)/FONT.O $(B)/KEYS.O $(B)/VERSION.O
@@ -395,8 +413,8 @@ endif
 # make cpmhd: a disk with only CP/M on it, two 16M partitions, the first
 # with the files of the boot disk.  See tools/cpmhd.py.
 MK = build/maker
-HD = cpm68kdiskmaker.hda
-CPMHD = cpm68k.hda
+HD = cpm68kmac_diskmaker.hda
+CPMHD = cpm68kmac.hda
 
 $(MK)/MAKER.O: src/maker/maker.s $(B)/.tools
 	mkdir -p $(MK)
@@ -425,7 +443,7 @@ hddiskmaker: $(HD)
 
 # A SCSI disk full of software, downloaded, in six CP/M partitions (make
 # softhd): see tools/mksoft.py.
-SOFTHD = cpm68ksoft.hda
+SOFTHD = cpm68kmac_software.hda
 
 $(SOFTHD): tools/mksoft.py tools/getsoft.py tools/cpmhd.py $(DISK) $(B)/RUN80.68K \
            $(B)/EHBASIC.68K $(B)/BOOTTRK.BIN $(B)/HDBOOT.O
@@ -510,7 +528,7 @@ $(SELFB): $(SELFSRC) $(SELFDATA) $(B)/BOOTTRK.BIN
 selfdisks: $(SELFA) $(SELFB)
 
 clean:
-	rm -rf build/sys build/sys400 build/lisa build/font cpm68k400.dsk cpm68klisa.dc42 $(ME) $(TE) $(MK) $(DISK) $(HD) $(CPMHD) $(SOFTHD) $(TESTDISK) $(TESTHD) $(SELFA) $(SELFB)
+	rm -rf build/sys build/sys400 build/lisa build/font cpm68kmac_400.dsk cpm68klisa_floppy.dc42 cpm68klisa_profile.dc42 $(ME) $(TE) $(MK) $(DISK) $(HD) $(CPMHD) $(SOFTHD) $(TESTDISK) $(TESTHD) $(SELFA) $(SELFB)
 
 .PHONY: all disk400 lisa clean hddiskmaker cpmhd softhd testdisk selfdisks FORCE
 # a target whose recipe fails is removed, so that a half-made file (LO68
