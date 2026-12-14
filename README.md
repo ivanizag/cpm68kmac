@@ -133,6 +133,6 @@ the options, such as `LAYOUT=ES`.
 No Apple code or data is part of this project: the Mac ROM, Monaco and the
 System file come from what you own, the Lisa's boot ROM is downloaded by
 izlisa, and the System 6.0.8 of the hard disk image is downloaded when it is
-built, as is the Lisa's font with `FONT=lisa`. The software of
+built, as is the Lisa's font with `LISAFONT=lisa`. The software of
 `cpm68kmac_software.hda` and `cpm68klisa_software.image` is downloaded when
 they are built, and is not part of this project either.

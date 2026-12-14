@@ -85,13 +85,12 @@ DISKFILES = $(DIST)/DISK1/PIP.REL $(DIST)/DISK1/STAT.REL $(DIST)/DISK1/SD.REL \
             $(DIST)/DISK3/ED.REL $(DIST)/DISK2/DUMP.REL \
             $(DIST)/DISK4/MORE.REL $(DIST)/DISK4/FIND.REL
 DISKTEXT =
-# the console font: mda (the IBM MDA's, third_party/oldschool-pc-fonts),
-# lisa (the Lisa's own, downloaded), x11 or monaco (the Mac's, drawn 9
-# pixels wide), or a file: see tools/lisafont.py
-ifeq ($(origin FONT),file)
-FONT     = mda
 endif
-endif
+# the Lisa's console font, apart from the Mac's FONT, so that one make can
+# build both: mda (the IBM MDA's, third_party/oldschool-pc-fonts), lisa
+# (the Lisa's own, downloaded), x11 or monaco (the Mac's, drawn 9 pixels
+# wide), or a file: see tools/lisafont.py
+LISAFONT = mda
 
 all: $(DISK)
 
@@ -121,11 +120,16 @@ $(B)/BIOSA.O: src/bios/biosa.s $(B)/.tools
 	test -s $@
 
 # FONT.S and KEYS.S are remade on every run but only change, and so only
-# cause a rebuild, when FONT or LAYOUT names something else
-ifeq ($(FONT),monaco)
+# cause a rebuild, when FONT (LISAFONT) or LAYOUT names something else
+ifeq ($(LISA),1)
+THEFONT  = $(LISAFONT)
+else
+THEFONT  = $(FONT)
+endif
+ifeq ($(THEFONT),monaco)
 FONTFILE = build/font/monaco.s
 else
-FONTFILE = $(FONT)
+FONTFILE = $(THEFONT)
 endif
 
 ifeq ($(LISA),1)

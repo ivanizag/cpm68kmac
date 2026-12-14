@@ -16,8 +16,11 @@ Options, given on the command line, as `./dmake NAME=value`:
 - `LAYOUT`: the keyboard layout at boot, `US` (the default), `UK`, `DE`,
   `FR` or `ES`.
 - `VIDEO`: the background at boot, `WHITE` (the default) or `BLACK`.
-- `FONT`: the console font, `src/bios/font.s` by default, or `monaco` (see
-  below).
+- `FONT`: the Mac's console font, `src/bios/font.s` by default, or
+  `monaco` (see below).
+- `LISAFONT`: the Lisa's console font, `mda` by default (see [The Lisa
+  2](#the-lisa-2)). The two are apart, so one command can build both
+  machines' images, each in its font.
 - `VERSION`: what the boot screen shows after "cpm68kmac", `dev` by
   default. The release workflow gives the tag, such as `v1.1`.
 - `BASIC`: `1` puts EhBASIC on the disk; the default is `0`. EhBASIC is for
@@ -112,9 +115,17 @@ it too.
 5MB ProFile, as a Disk Copy 4.2 image and a `.image`: it is
 `make LISA=1 cpm68klisa_floppy.dc42 cpm68klisa_profile.image`, built in
 `build/lisa`, from the Lisa's own boot block and BIOS in `src/lisa`.
-`VERSION` applies to it, and `LAYOUT` has only `US` there. `FONT` is `mda`
-by default, the IBM MDA font, and can be `lisa`, the Lisa's own, which the
-build downloads (see [the fonts](lisa.md#building-and-running-it)).
+`VERSION` applies to it, and `LAYOUT` has only `US` there. Its font is
+`LISAFONT`, not `FONT`: `mda` by default, the IBM MDA font, or `lisa`, the
+Lisa's own, which the build downloads (see [the
+fonts](lisa.md#building-and-running-it)). The images of the releases use
+`lisa`, as the Mac's use Monaco. This builds the Lisa's images in
+its own font, and the Mac floppy the software disk takes its programs from in
+Monaco:
+
+```
+./dmake FONT=monaco LISAFONT=lisa lisa lisasoft
+```
 `./dmake lisasoft` builds `cpm68klisa_software.image`, the software disk on a
 ProFile for the Lisa (see [The software disk](software-disk.md#on-the-lisa-2)).
 See [CP/M-68K on the Lisa 2](lisa.md).

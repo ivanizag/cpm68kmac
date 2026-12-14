@@ -18,7 +18,7 @@ the font the BIOS (src/lisa/lbios.c) draws, from one of:
   x11      the X11 font of the Mac's console (src/bios/font.s), 6 pixels
            wide, drawn 9 wide: columns 0, 2 and 4 doubled.
   FILE.s   another Mac console font, as tools/mkmacfont.py makes them
-           (build/font/monaco.s for FONT=monaco), drawn 9 wide the same way.
+           (build/font/monaco.s for LISAFONT=monaco), drawn 9 wide the same way.
   FILE.otb another bitmap font in OpenType, as mda.
 
 The table (AS68): _fonth, the rows of a glyph; _cellh, the rows of a cell;

@@ -12,8 +12,9 @@ name: release
 #   cpm68klisa_profile.image  the same, on a 5MB ProFile
 #   cpm68klisa_software.image the software disk, on a ProFile, for the Lisa 2
 # The Mac's CP/M is built with the Monaco 9 font, taken from the System
-# 6.0.8 the hard disk downloads, the Lisa's with its default, the IBM MDA
-# font; both show the tag at boot. The keyboard layout is the Makefile's
+# 6.0.8 the hard disk downloads, the Lisa's with its own screen font, taken
+# from a Lisa Workshop diskette downloaded from Bitsavers; both show the
+# tag at boot. The keyboard layout is the Makefile's
 # default.
 
 on:
@@ -43,14 +44,9 @@ jobs:
           key: release-downloads-${{ hashFiles('tools/mkhd.py', 'tools/getsoft.py', 'tools/mksoft.py', 'tools/lisafont.py') }}
           restore-keys: release-downloads-
 
-      # the Lisa's first: its software disk takes the programs of the Mac's
-      # boot floppy, whatever its font, which the Mac's build then makes
-      # again with Monaco
-      - name: Build the Lisa's disk images
-        run: ./dmake VERSION="$GITHUB_REF_NAME" lisa lisasoft
-
-      - name: Build the Mac's disk images
-        run: ./dmake FONT=monaco VERSION="$GITHUB_REF_NAME" cpm68kmac.dsk disk400 cpmhd softhd hddiskmaker
+      # FONT is the Mac's, LISAFONT the Lisa's
+      - name: Build the disk images
+        run: ./dmake FONT=monaco LISAFONT=lisa VERSION="$GITHUB_REF_NAME" cpm68kmac.dsk disk400 cpmhd softhd hddiskmaker lisa lisasoft
 
       - name: Create the draft release
         env:

@@ -49,19 +49,20 @@ then Apple-2. A Floppy Emu in Lisa mode should take the diskette image as
 it is, and Cameo/Aphid or ESProFile the ProFile's; neither has been tried.
 The X/ProFile keeps its disks in a layout of its own.
 
-`VERSION` works as for the Mac (see [Building](building.md)). `FONT`
-chooses the console font, which `tools/lisafont.py` writes for the Lisa:
+`VERSION` works as for the Mac (see [Building](building.md)). `LISAFONT`
+chooses the console font, which `tools/lisafont.py` writes for the Lisa
+(`FONT` is the Mac's):
 
 - `mda`, the default: the IBM MDA font, 9x14, in VileR's remake from the
   Ultimate Oldschool PC Font Pack (`third_party/oldschool-pc-fonts`, CC BY-SA
   4.0). The MDA's screen is 720x350, with pixels nearly the shape of the
   Lisa's, so its font looks on the Lisa as it was drawn.
-- `lisa`: the Lisa's own 10-pitch screen font, Modern 12 point
-  (`TILE12R10S.F` in its `font.lib`), 9x13. It is Apple's: the build
-  downloads the second diskette of the Lisa Pascal Workshop 3.0 from
-  Bitsavers into `build/cache`, checks its SHA-256, and takes the font from
-  it; nothing of it goes into the repository. It has no glyphs for some of
-  ISO 8859-1, which are drawn without their accent, or as a box.
+- `lisa`, the font of the releases: the Lisa's own 10-pitch screen font,
+  Modern 12 point (`TILE12R10S.F` in its `font.lib`), 9x13. It is Apple's:
+  the build downloads the second diskette of the Lisa Pascal Workshop 3.0
+  from Bitsavers into `build/cache`, checks its SHA-256, and takes the font
+  from it; nothing of it goes into the repository. It has no glyphs for some
+  of ISO 8859-1, which are drawn without their accent, or as a box.
 - `x11` or `monaco`: the Mac's fonts, 6 pixels wide, drawn 9 wide with
   columns 0, 2 and 4 doubled.
 - a file: a bitmap font in OpenType (`.otb`), or a Mac console font (`.s`).
