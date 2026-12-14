@@ -105,6 +105,16 @@ relocated to end at `$1A700`, where the screen of a 128K starts, wherever
 its size puts its start (`tools/dri.py base`). The options above apply to
 it too.
 
+### The Lisa 2
+
+`./dmake lisa` builds `cpm68klisa.dc42`, CP/M for the Lisa 2 on a 400K
+diskette, as a Disk Copy 4.2 image: it is `make LISA=1 cpm68klisa.dc42`,
+built in `build/lisa`, from the Lisa's own boot block and BIOS in
+`src/lisa`. `VERSION` applies to it, and `LAYOUT` has only `US` there.
+`FONT` is `mda` by default, the IBM MDA font, and can be `lisa`, the Lisa's
+own, which the build downloads (see [the fonts](lisa.md#building-and-running-it)).
+See [CP/M-68K on the Lisa 2](lisa.md).
+
 ### Other targets
 
 - `./dmake testdisk` makes `build/tests.dsk`, the system disk with the test
@@ -128,6 +138,7 @@ tests/selfhost.py --izmac PATH/TO/headless
 tests/maker.py --izmac PATH/TO/headless
 tests/softhd.py --izmac PATH/TO/headless [--make]
 tests/disk400.py --izmac PATH/TO/headless
+tests/lisa.py --izlisa PATH/TO/izlisa/headless
 ```
 
 `tests/maker.py` checks CP/M Disk Maker: it writes a blank floppy in izmac
@@ -136,7 +147,9 @@ headless frontend. `tests/softhd.py` runs programs from each drive of the
 software disk and reads what they write back from the screen. With
 `--make`, it also rebuilds CP/M on C: and compares the result.
 `tests/disk400.py` starts the 400K disk on izmac's 128K, 512K and Plus, and
-needs izmac 1.6 or later.
+needs izmac 1.6 or later. `tests/lisa.py` starts the Lisa diskette in the
+[izlisa](https://github.com/ivanizag/izlisa) emulator, whose headless
+frontend downloads the Lisa boot ROM itself.
 
 They also need a Macintosh Plus ROM, which is Apple's and not part of this
 project. The first run downloads it and keeps it in

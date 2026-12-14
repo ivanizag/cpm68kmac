@@ -200,6 +200,7 @@ The same tools run on the Mac itself: the self-hosting test builds
 - `src/hdboot`: the SCSI driver that makes a CP/M disk bootable.
 - `src/te`: our adaptation of TE to this console and to Alcyon C.
 - `src/maker`: CP/M Disk Maker, the Mac application of the hard disk (AS68).
+- `src/lisa`: the Lisa 2's boot block and BIOS (see [the Lisa 2](lisa.md)).
 - `tools`: Python scripts that make the boot tracks, the fonts and the
   keyboard layouts, and prepare the third-party sources.
   `tools/keyboards` has Apple's Plus keyboard layouts, taken out of System 6

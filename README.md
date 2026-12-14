@@ -69,6 +69,8 @@ The Mac has no Esc key: use the keypad's Clear key or Ctrl+[.
 - [How it works](doc/how-it-works.md): the boot from a floppy and from a
   SCSI disk, the BIOS, the disk formats, the settings, the build with DRI's
   tools, the layout of the source and the references.
+- [CP/M-68K on the Lisa 2](doc/lisa.md): a first port to the Apple Lisa,
+  from a 400K diskette, on the izlisa emulator so far.
 
 ## Building
 
@@ -97,8 +99,11 @@ three hard disks. See [Building](doc/building.md) for the options, such as
 - EhBASIC (`third_party/ehbasic`) is free for personal use only and is not
   open source. It is only built with `BASIC=1`.
 - The X11 misc-fixed font is in the public domain.
+- The IBM MDA font of the Lisa (`third_party/oldschool-pc-fonts`) is VileR's,
+  from the Ultimate Oldschool PC Font Pack, under CC BY-SA 4.0.
 
 No Apple code or data is part of this project: the Mac ROM, Monaco and the
 System file come from what you own, and the System 6.0.8 of the hard disk
-image is downloaded when it is built. The software of `cpm68ksoft.hda` is
-downloaded when it is built, and is not part of this project either.
+image is downloaded when it is built, as is the Lisa's font with `FONT=lisa`.
+The software of `cpm68ksoft.hda` is downloaded when it is built, and is not
+part of this project either.
