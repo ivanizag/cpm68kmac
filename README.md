@@ -1,14 +1,16 @@
-# CP/M-68K for the Macintosh Plus
+# CP/M-68K for the Macintosh Plus and the Lisa 2
 
 Digital Research's CP/M-68K 1.3 running on a Macintosh Plus, booting from
 an 800K floppy or from a SCSI disk, and on a Macintosh 128K or 512K from a
-400K floppy.
+400K floppy. And on the Apple Lisa 2, from a 400K diskette or a ProFile.
 
 BDOS and CPP are the same as in the original distribution with a new BIOS
-that relies on the Mac ROM for the disk and keyboard, and draws the console
-directly into the screen memory.
+that draws the console directly into the screen memory. On the Mac it
+relies on the ROM for the disks and the keyboard; on the Lisa it drives the
+floppy controller, the ProFile and the keyboard itself.
 
 <img src="doc/images/boot.png" width="512" alt="CP/M-68K started from a floppy on a Macintosh Plus, in the Monaco font, after DIR and STAT">
+<img src="doc/images/lisa.png" width="360" alt="CP/M-68K started from a diskette on a Lisa 2, in the IBM MDA font, after DIR and STAT">
 
 Use of AI: most of the code has been written by Opus 5.5 under Claude Code.
 
@@ -25,6 +27,19 @@ disk images ready to use:
   languages, editors, WordStar, dBASE II and games.
 - `cpm68kmac_diskmaker.hda`: a hard disk with System 6.0.8 and CP/M Disk Maker,
   to write the CP/M floppy on the Mac itself.
+
+For the Lisa 2, from v1.2 on:
+
+- `cpm68klisa_floppy.dc42`: the CP/M boot diskette, 400K, as Disk Copy 4.2.
+- `cpm68klisa_profile.image`: a 5MB ProFile with CP/M and the programs of
+  the diskette.
+- `cpm68klisa_software.image`: a 10MB ProFile with the six drives of
+  software of the Mac's software disk.
+
+The ProFiles are `.image` files, the format of the ProFile emulators of
+today: Cameo/Aphid, ArcaneByte's and ESProFile. The diskette goes on a
+Floppy Emu. They run on the [izlisa](https://github.com/ivanizag/izlisa)
+emulator; they have not been tried on a real Lisa yet.
 
 The hard disks go on a BlueSCSI or another SCSI disk emulator. They all run
 on a real Macintosh Plus and on the
@@ -57,6 +72,18 @@ Mac Plus:
 Spanish) and the background, and saves them on the disk CP/M started from.
 The Mac has no Esc key: use the keypad's Clear key or Ctrl+[.
 
+On the Lisa 2, in izlisa:
+
+```
+izlisa -pram "" cpm68klisa_floppy.dc42
+izlisa -pram "" -profile cpm68klisa_software.image cpm68klisa_floppy.dc42
+```
+
+With a ProFile attached the Lisa starts from it: its drives are C: to H:,
+and the diskette is A:. The Lisa has no Control and no Esc key: the Apple
+key is Control, and Clear or Apple-[ is ESC. The keyboard is US only, and
+there is no `SETUP` yet. See [CP/M-68K on the Lisa 2](doc/lisa.md).
+
 ## Documentation
 
 - [What is supported](doc/supported.md): the machine, the disks, the
@@ -69,9 +96,9 @@ The Mac has no Esc key: use the keypad's Clear key or Ctrl+[.
 - [How it works](doc/how-it-works.md): the boot from a floppy and from a
   SCSI disk, the BIOS, the disk formats, the settings, the build with DRI's
   tools, the layout of the source and the references.
-- [CP/M-68K on the Lisa 2](doc/lisa.md): a first port to the Apple Lisa,
-  from a 400K diskette or a ProFile, with the software disk on a ProFile
-  too, on the izlisa emulator so far.
+- [CP/M-68K on the Lisa 2](doc/lisa.md): the port to the Apple Lisa 2, its
+  disks and image formats, the fonts, what works and what does not yet, and
+  how it works.
 
 ## Building
 
@@ -83,8 +110,9 @@ runs `make` in it:
 ```
 
 That writes `cpm68kmac.dsk`. `./dmake cpmhd softhd hddiskmaker` makes the
-three hard disks. See [Building](doc/building.md) for the options, such as
-`LAYOUT=ES`.
+three hard disks, `./dmake lisa` the Lisa's diskette and ProFile, and
+`./dmake lisasoft` its software ProFile. See [Building](doc/building.md) for
+the options, such as `LAYOUT=ES`.
 
 ## Licenses
 
@@ -104,7 +132,8 @@ three hard disks. See [Building](doc/building.md) for the options, such as
   from the Ultimate Oldschool PC Font Pack, under CC BY-SA 4.0.
 
 No Apple code or data is part of this project: the Mac ROM, Monaco and the
-System file come from what you own, and the System 6.0.8 of the hard disk
-image is downloaded when it is built, as is the Lisa's font with
-`FONT=lisa`. The software of `cpm68kmac_software.hda` is downloaded when it
-is built, and is not part of this project either.
+System file come from what you own, the Lisa's boot ROM is downloaded by
+izlisa, and the System 6.0.8 of the hard disk image is downloaded when it is
+built, as is the Lisa's font with `FONT=lisa`. The software of
+`cpm68kmac_software.hda` and `cpm68klisa_software.image` is downloaded when
+they are built, and is not part of this project either.
