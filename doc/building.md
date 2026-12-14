@@ -108,14 +108,14 @@ it too.
 ### The Lisa 2
 
 `./dmake lisa` builds `cpm68klisa_floppy.dc42` and
-`cpm68klisa_profile.dc42`, CP/M for the Lisa 2 on a 400K diskette and on a
-5MB ProFile, as Disk Copy 4.2 images: it is
-`make LISA=1 cpm68klisa_floppy.dc42 cpm68klisa_profile.dc42`, built in
+`cpm68klisa_profile.image`, CP/M for the Lisa 2 on a 400K diskette and on a
+5MB ProFile, as a Disk Copy 4.2 image and a `.image`: it is
+`make LISA=1 cpm68klisa_floppy.dc42 cpm68klisa_profile.image`, built in
 `build/lisa`, from the Lisa's own boot block and BIOS in `src/lisa`.
 `VERSION` applies to it, and `LAYOUT` has only `US` there. `FONT` is `mda`
 by default, the IBM MDA font, and can be `lisa`, the Lisa's own, which the
 build downloads (see [the fonts](lisa.md#building-and-running-it)).
-`./dmake lisasoft` builds `cpm68klisa_software.dc42`, the software disk on a
+`./dmake lisasoft` builds `cpm68klisa_software.image`, the software disk on a
 ProFile for the Lisa (see [The software disk](software-disk.md#on-the-lisa-2)).
 See [CP/M-68K on the Lisa 2](lisa.md).
 

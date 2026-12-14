@@ -2,7 +2,7 @@
 """Make a SCSI disk full of software for CP/M-68K on the Macintosh Plus.
 
     tools/mksoft.py OUT.HDA
-    tools/mksoft.py --lisa OUT.DC42
+    tools/mksoft.py --lisa OUT.IMAGE
 
 Downloads the software, makes what has to be made (with the DRI tools under
 m68, as the build does), and writes a disk with six CP/M partitions, which
@@ -35,8 +35,8 @@ checked against the SHA-256 it had when this script was written.
 Run in the build container, with the boot disk, the DRI tools, EhBASIC and
 RUN80.68K made: make softhd does it.
 
-With --lisa it makes the same disk for the Lisa 2: a 10MB ProFile, as Disk
-Copy 4.2 (tools/mklisa.py), whose six partitions are drives C: to H: there
+With --lisa it makes the same disk for the Lisa 2: a 10MB ProFile, as a
+.image (tools/mklisa.py), whose six partitions are drives C: to H: there
 too, with the Lisa's CP/M in its boot area (build/lisa, make lisa).  The
 boot disk's programs are the Mac's but SETUP and EJECT, which are the
 Mac's own; user area 10 of C: has the sources of the Lisa's CP/M; DRI's

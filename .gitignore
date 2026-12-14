@@ -4,8 +4,8 @@
 /cpm68kmac.dsk
 /cpm68kmac_400.dsk
 /cpm68klisa_floppy.dc42
-/cpm68klisa_profile.dc42
-/cpm68klisa_software.dc42
+/cpm68klisa_profile.image
+/cpm68klisa_software.image
 /cpm68kmac_diskmaker.hda
 /cpm68kmac.hda
 /cpm68kmac_software.hda

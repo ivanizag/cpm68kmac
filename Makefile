@@ -67,9 +67,10 @@ DISKTEXT =
 endif
 
 # make lisa, which is make LISA=1 cpm68klisa_floppy.dc42
-# cpm68klisa_profile.dc42: CP/M for the Lisa 2, on a 400K Sony diskette and
-# on a 5MB ProFile, as Disk Copy 4.2 images with the tags the Lisa boot ROM
-# wants (tools/mklisa.py).  Its own boot block and BIOS
+# cpm68klisa_profile.image: CP/M for the Lisa 2, on a 400K Sony diskette, as
+# Disk Copy 4.2, and on a 5MB ProFile, as a .image, the blocks with their
+# tags, as the ProFile emulators take it; both with the tags the Lisa boot
+# ROM wants (tools/mklisa.py).  Its own boot block and BIOS
 # (src/lisa); CP/M goes low, at LISABASE, and the TPA runs from its end
 # up to the screen, whatever the memory.
 LISABASE = 2000
@@ -98,7 +99,7 @@ disk400:
 	$(MAKE) SMALL=1 cpm68kmac_400.dsk
 
 lisa:
-	$(MAKE) LISA=1 cpm68klisa_floppy.dc42 cpm68klisa_profile.dc42
+	$(MAKE) LISA=1 cpm68klisa_floppy.dc42 cpm68klisa_profile.image
 
 $(B)/.tools:
 	mkdir -p $(B)
@@ -279,7 +280,7 @@ PROTRKS  = 8
 $(B)/PROTRK.BIN: tools/mklisa.py $(B)/LBOOT.O $(B)/CPM.SYS
 	python3 tools/mklisa.py boot $(B)/LBOOT.O $(B)/CPM.SYS $(B)/CPM.NM $@ $(PROTRKS)
 
-cpm68klisa_profile.dc42: $(B)/PROTRK.BIN tools/mklisa.py tools/cpmhd.py $(DISKFILES)
+cpm68klisa_profile.image: $(B)/PROTRK.BIN tools/mklisa.py tools/cpmhd.py $(DISKFILES)
 	python3 tools/mklisa.py profile $@ $(B)/PROTRK.BIN 9728 CP/M-68K \
 	  $(foreach f,$(DISKFILES),$(patsubst %.REL,%.68K,$(notdir $(f)))=$(f))
 
@@ -450,7 +451,7 @@ softhd: $(SOFTHD)
 # partitions are C: to H: there too, and the Lisa's CP/M is in the boot
 # area.  The programs come from the Mac's build, the system from the
 # Lisa's.
-LISASOFT = cpm68klisa_software.dc42
+LISASOFT = cpm68klisa_software.image
 
 lisasoft:
 	$(MAKE) LISA=1 build/lisa/PROTRK.BIN
@@ -458,8 +459,8 @@ lisasoft:
 
 $(LISASOFT): tools/mksoft.py tools/getsoft.py tools/cpmhd.py tools/mklisa.py $(DISK) \
              $(B)/RUN80.68K $(B)/EHBASIC.68K build/lisa/PROTRK.BIN
-	python3 tools/mksoft.py --lisa $@.tmp
-	mv $@.tmp $@
+	python3 tools/mksoft.py --lisa $@.tmp.image
+	mv $@.tmp.image $@
 
 cpmhd: $(CPMHD)
 
@@ -537,7 +538,7 @@ $(SELFB): $(SELFSRC) $(SELFDATA) $(B)/BOOTTRK.BIN
 selfdisks: $(SELFA) $(SELFB)
 
 clean:
-	rm -rf build/sys build/sys400 build/lisa build/font cpm68kmac_400.dsk cpm68klisa_floppy.dc42 cpm68klisa_profile.dc42 $(ME) $(TE) $(MK) $(DISK) $(HD) $(CPMHD) $(SOFTHD) $(LISASOFT) $(TESTDISK) $(TESTHD) $(SELFA) $(SELFB)
+	rm -rf build/sys build/sys400 build/lisa build/font cpm68kmac_400.dsk cpm68klisa_floppy.dc42 cpm68klisa_profile.image $(ME) $(TE) $(MK) $(DISK) $(HD) $(CPMHD) $(SOFTHD) $(LISASOFT) $(TESTDISK) $(TESTHD) $(SELFA) $(SELFB)
 
 .PHONY: all disk400 lisa lisasoft clean hddiskmaker cpmhd softhd testdisk selfdisks FORCE
 # a target whose recipe fails is removed, so that a half-made file (LO68

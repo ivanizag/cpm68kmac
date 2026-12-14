@@ -167,7 +167,7 @@ as the Plus's is ([macrom.py](macrom.py)). The cases leave their screens in
 tests/lisa.py --izlisa PATH/TO/headless [CASE...]
 ```
 
-This checks `cpm68klisa_floppy.dc42` and `cpm68klisa_profile.dc42`
+This checks `cpm68klisa_floppy.dc42` and `cpm68klisa_profile.image`
 (`make lisa`) in [izlisa](https://github.com/ivanizag/izlisa), the Lisa 2
 emulator, with its headless frontend
 (`go build -o headless ./frontend/headless` in izlisa, or set
@@ -200,7 +200,7 @@ their screens in `build/lisarun/NAME`.
 tests/lisasoft.py --izlisa PATH/TO/headless [--make] [CASE...]
 ```
 
-This checks `cpm68klisa_software.dc42` (`make lisasoft`) as
+This checks `cpm68klisa_software.image` (`make lisasoft`) as
 [softhd.py](softhd.py) checks the Mac's: each case starts the Lisa from the
 software ProFile alone, runs a program on one of its drives, C: to H:, and
 reads the screen back. The cases: the drives listed at boot, COM's 8080
