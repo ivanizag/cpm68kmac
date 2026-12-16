@@ -93,10 +93,14 @@ chooses the console font, which `tools/lisafont.py` writes for the Lisa
 - **The TPA** runs from the end of CP/M up to the screen, whatever the
   memory: 926K on a 1MB Lisa.
 - **The programs** of the Mac's 400K disk: PIP, STAT, SD, INIT, DDT, ED,
-  DUMP, MORE and FIND; and, on the software disk, those of the Mac's,
-  compilers, editors, WordStar, dBASE II and the games, but SETUP and
-  EJECT, which are the Mac's own. Its user area 10 of C: rebuilds the
+  DUMP, MORE and FIND, and EJECT; and, on the software disk, those of the
+  Mac's, compilers, editors, WordStar, dBASE II and the games, but SETUP,
+  which is the Mac's own. Its user area 10 of C: rebuilds the
   Lisa's CP/M, as on the Mac.
+- **EJECT** ejects the diskette, as on the Mac: `EJECT` or `EJECT A:`.
+  When A: is the current drive, it waits for another diskette before CP/M
+  goes on, and CP/M reads it as a new one. The Lisa 2's drive has no
+  eject button: EJECT, or the power switch, are the ways out.
 - **The power switch** switches the Lisa off: the diskette comes out, and what CP/M still had to write is written
   first. CP/M sees it when it reads the keyboard, at the prompt or in a
   program that waits for a key; a program that doesn't, finishes first. A
@@ -109,7 +113,7 @@ chooses the console font, which `tools/lisafont.py` writes for the Lisa
 - **The serial ports**: LIST and PUNCH send nothing, READER gives ^Z.
 - **Key repeat**: the Lisa keyboard does not repeat keys, and CP/M doesn't
   either yet.
-- **Other layouts**, and SETUP and EJECT: the Lisa's BIOS keeps its settings
+- **Other layouts**, and SETUP: the Lisa's BIOS keeps its settings
   as the Mac's does, but there is no SETUP for it yet.
 - **Real hardware**: nothing has been tried on a real Lisa.
 
@@ -153,7 +157,10 @@ chooses the console font, which `tools/lisafont.py` writes for the Lisa
   tag of zeros, and the boot block's tag its `$AAAA`. As it starts, the
   BIOS enables the controller's interrupts for the Sony as the ROM does
   before it starts a diskette, which it has not done when it started the
-  ProFile.
+  ProFile. BIOS function 51, for EJECT, ejects as the ROM's `EJCTDSK`
+  (function 2, unclamp), with its timeout; function 52 tells whether there
+  is a diskette from the byte at `$FCC041` (index `$20` of the shared
+  memory), `$FF` while one is clamped, which the Office System reads too.
 - **The ProFile.** It talks on the parallel port VIA, at `$FCD901`: the
   bytes on port A, the handshake on port B (BSY, CMD, DIR, the cable's
   OCD). The BIOS follows the ROM's `PROREAD`, with its timeouts and retries:

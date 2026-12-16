@@ -190,7 +190,10 @@ diskette was built with (`build/lisa/FONT.S`). The cases:
 - from the diskette with a ProFile there: copy onto C:, the ProFile, run
   the copy from there, and find it after starting again;
 - from each: copy a program with PIP, press the power switch (`power`),
-  see izlisa say the Lisa is off, and find the copy after starting again.
+  see izlisa say the Lisa is off, and find the copy after starting again;
+- EJECT: from the diskette, eject it, see EJECT ask for another, put it
+  back (`disk=`) and list it; from the ProFile, eject A:, then C:, which
+  is no floppy, then A: again, which is empty.
 
 The Lisa boot
 ROM is Apple's: izlisa downloads it from Bitsavers the first time, into

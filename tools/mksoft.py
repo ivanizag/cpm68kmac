@@ -38,8 +38,8 @@ RUN80.68K made: make softhd does it.
 With --lisa it makes the same disk for the Lisa 2: a 10MB ProFile, as a
 .image (tools/mklisa.py), whose six partitions are drives C: to H: there
 too, with the Lisa's CP/M in its boot area (build/lisa, make lisa).  The
-boot disk's programs are the Mac's but SETUP and EJECT, which are the
-Mac's own; user area 10 of C: has the sources of the Lisa's CP/M; DRI's
+boot disk's programs are the Mac's but SETUP, which is the Mac's
+own; user area 10 of C: has the sources of the Lisa's CP/M; DRI's
 distribution disks are left out, to fit.  Each partition is as big as its
 files, and the room left is shared among them as they are big.  make
 lisasoft does it.
@@ -53,7 +53,7 @@ from getsoft import ROOT, SYS, fetch, member, dist, find_dist
 
 LISA = False                # making the Lisa's disk, a ProFile (--lisa)
 LSYS = os.path.join(ROOT, 'build', 'lisa')
-MACONLY = ('SETUP.68K', 'EJECT.68K')    # programs for the Mac alone
+MACONLY = ('SETUP.68K',)               # programs for the Mac alone
 
 RETRO = 'http://www.retroarchive.org/cpm/'
 DAVIDLY = ('https://raw.githubusercontent.com/davidly/m68/'
@@ -501,7 +501,7 @@ def drive_system():
                               ('LBIOSA.S', 'src/lisa/lbiosa.s'),
                               ('FONT.S', 'the font, made by tools/lisafont.py'),
                               ('KEYS.S', 'the keyboard layout, made by tools/lisakeys.py'))
-        others = ('src/lisa/lboot.s', 'src/run80/run80.s')
+        others = ('src/lisa/lboot.s', 'src/eject/eject.c', 'src/run80/run80.s')
     else:
         sysdir, bios = SYS, (('BIOS.C', 'src/bios/bios.c'), ('BIOSA.S', 'src/bios/biosa.s'),
                              ('FONT.S', 'the font, made by tools/mkfont.py or tools/mkmacfont.py'),
@@ -603,10 +603,10 @@ the sources of this CP/M, to rebuild CPM.SYS: see its README.TXT.
 
 LISA_README_SYSTEM = (README_SYSTEM
     .replace('This SCSI disk has six CP/M drives', 'This ProFile has six CP/M drives')
-    .replace('FIND SETUP EJECT ME TE', 'FIND ME TE')
+    .replace('FIND SETUP EJECT ME TE', 'FIND EJECT ME TE')
     .replace('the programs of the boot disk (see the main README)',
              'the programs of the Mac\'s boot disk (see the main\n'
-             '            README), but SETUP and EJECT, which are the Mac\'s')
+             '            README), but SETUP, which is the Mac\'s')
     .replace('''User areas 1 to 9 hold DRI's nine CP/M-68K 1.3 distribution disks as they
 came (programs as .REL files: RELOC makes them .68K).  User area 10 holds''',
              '''DRI's nine CP/M-68K 1.3 distribution disks are on the Mac's software
@@ -636,8 +636,8 @@ runs on C: (AS68 -s c: finds its AS68SYMB.DAT here, not in user area 0).
 Putting it on a disk is not done here: the build on a PC does that, and
 writes the end of CP/M into it for the BIOS (tools/mklisa.py).
 
-LBOOT.S RUN80.S are the sources of the Lisa's boot block and of the
-CP/M-80 launcher of this disk.  The whole project is at
+LBOOT.S EJECT.C RUN80.S are the sources of the Lisa's boot block, of
+EJECT and of the CP/M-80 launcher of this disk.  The whole project is at
 https://github.com/ivanizag/cpm68kmac
 '''
 

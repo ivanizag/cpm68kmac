@@ -22,6 +22,7 @@
 
 /* asm glue in lbiosa.s */
 extern WORD kbdget(), fdrw(), fdcmd(), fdinit(), prorw(), beep();
+extern WORD fdin();
 extern poweroff();
 
 extern LONG cpmbase;
@@ -805,6 +806,16 @@ WORD dsk, flags;
         return (LONG)&dphtab[dsk];
 }
 
+/* BIOS function 52, ours: 1 if there is a disk in drive dsk, 0 if
+   not, from what the floppy controller says, which does not touch the
+   diskette.  A partition of the ProFile always has its disk. */
+LONG dskin(dsk)
+WORD dsk;
+{
+        if (dsk == 0) return (LONG)fdin();
+        return (dsk >= NFLOP && dsk < ndsk) ? 1L : 0L;
+}
+
 /* BIOS function 51, ours: eject the disk in drive dsk.  What the track
    buffers hold of it is written back first, and forgotten.  Returns 0
    or the controller's error. */
@@ -930,6 +941,7 @@ REG LONG d1, d2;
         /* ours, from 50, apart from DRI's */
         case 50: return cfginfo();                         /* settings */
         case 51: return ejectdsk((WORD)d1);                /* eject */
+        case 52: return dskin((WORD)d1);                   /* disk in? */
         }
         return 0L;
 }

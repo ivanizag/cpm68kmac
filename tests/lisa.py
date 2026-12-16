@@ -35,8 +35,8 @@ ROMNAME = 'lisa_boot_rom_h.bin'
 
 BANNER = 'CP/M-68K 1.3 for the Lisa 2'
 PRO = 'C: ProFile, 4800K, CP/M-68K'      # its partition, listed at boot
-FL = 'RW, FREE SPACE:       118K'       # the diskette, as built
-PF = 'RW, FREE SPACE:     4,516K'       # the ProFile, as built
+FL = 'RW, FREE SPACE:       116K'       # the diskette, as built
+PF = 'RW, FREE SPACE:     4,512K'       # the ProFile, as built
 OFF = 'The Lisa is off'                 # izlisa, when it switched off
 
 
@@ -55,7 +55,7 @@ CASES = {
                  [BANNER, 'Memory 1024K, TPA 926K', 'A: PIP      68K', 'A: ' + FL]),
     # writes: PIP copies a program, which runs; started again, it is there
     'pip': case('type=pip_x.68k=stat.68k| 900 type=x| 600',
-                ['A: X        68K', 'A: RW, FREE SPACE:        90K'],
+                ['A: X        68K', 'A: RW, FREE SPACE:        88K'],
                 then='type=dir_x.68k| 300 type=x| 600'),
     # the Apple key is Control: Apple-Z ends ED's insert
     'ed': case('type=ed_t.txt| 400 type=i| 100 type=Hello_from_ED| 60 '
@@ -76,25 +76,33 @@ CASES = {
                     disks='profile'),
     # writes on the ProFile, there after starting again
     'propip': case('type=pip_x.68k=stat.68k| 900 type=x| 600',
-                   ['C: X        68K', 'C: RW, FREE SPACE:     4,488K'],
+                   ['C: X        68K', 'C: RW, FREE SPACE:     4,484K'],
                    then='type=dir_x.68k| 300 type=x| 600', disks='profile'),
     # from the ProFile, the diskette is A:
     'profilea': case('type=stat_a:| 600 type=dir_a:| 600',
                      [PRO, 'A: ' + FL, 'A: PIP      68K'], disks='both'),
     # from the diskette, the ProFile is C:, and written
     'floppypro': case('type=pip_c:x.68k=stat.68k| 900 type=c:x| 600',
-                      [PRO, 'A: ' + FL, 'C: RW, FREE SPACE:     4,488K'],
+                      [PRO, 'A: ' + FL, 'C: RW, FREE SPACE:     4,484K'],
                       then='type=dir_c:x.68k| 300 type=c:x| 600', disks='both',
                       pram='sony'),
     # the power switch: the Lisa is off, the diskette out, and what PIP
     # wrote is there when it starts again
     'off': case('type=pip_x.68k=stat.68k| 900 power 600',
-                ['A: X        68K', 'A: RW, FREE SPACE:        90K'],
+                ['A: X        68K', 'A: RW, FREE SPACE:        88K'],
                 then='type=dir_x.68k| 300 type=x| 600', log=[OFF]),
     'prooff': case('type=pip_x.68k=stat.68k| 900 power 600',
-                   ['C: X        68K', 'C: RW, FREE SPACE:     4,488K'],
+                   ['C: X        68K', 'C: RW, FREE SPACE:     4,484K'],
                    then='type=dir_x.68k| 300 type=x| 600', disks='profile',
                    log=[OFF]),
+    # EJECT: the diskette out, a request for another, and CP/M reads the
+    # one put in; from the ProFile, the diskette as A:, and C: no floppy
+    'eject': case('type=eject| 300 disk=a.dc42 300 type=dir_stat.68k| 300',
+                  ['Insert a CP/M disk in A:, or turn the computer off',
+                   'A>dir stat.68k', 'A: STAT     68K']),
+    'proeject': case('type=eject_a:| 300 type=eject| 300 type=eject_a:| 300',
+                     ['C>eject a:', 'The disk in C: could not be ejected',
+                      'There is no disk in A:'], disks='both'),
     # a parameter memory of zeros: device 0, the ProFile, 0 in BOOTDVCE
     'device0': case('type=stat| 600', [PRO, 'C: ' + PF],
                     disks='profile', pram='zero'),

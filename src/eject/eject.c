@@ -65,7 +65,7 @@ BYTE *bp;
         if (d == cur) {
                 pstr("Insert a CP/M disk in ");
                 pstr(drv);
-                pstr(", or turn the Mac off\r\n");
+                pstr(", or turn the computer off\r\n");
                 while (!bios(52L, (LONG)d, 0L))
                         ;
         }
