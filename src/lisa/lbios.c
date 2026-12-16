@@ -22,6 +22,7 @@
 
 /* asm glue in lbiosa.s */
 extern WORD kbdget(), fdrw(), fdcmd(), fdinit(), prorw(), beep();
+extern poweroff();
 
 extern LONG cpmbase;
 extern WORD font[];     /* FONT.S, made by tools/lisafont.py */
@@ -332,6 +333,7 @@ WORD kpend = -1;        /* a character to give before reading a key */
 WORD kdead;             /* the dead key pressed last, $80-$83, or 0 */
 WORD kmods;             /* the modifiers held */
 WORD kskip;             /* bytes of a report still to drop */
+WORD kreset;            /* a reset code comes next */
 WORD kchar = -1;        /* the character of the last key down, not taken */
 
 /* the character of key k with modifiers m, or -1 */
@@ -400,12 +402,17 @@ kpoll()
                         kskip--;
                         continue;
                 }
+                if (kreset) {                   /* $FB: the power switch */
+                        kreset = 0;
+                        if (b == 0xfb) shutdown();
+                        continue;
+                }
                 if (b == 0x00) {                /* the mouse: dx dy */
                         kskip = 2;
                         continue;
                 }
                 if (b == 0x80) {                /* a reset code */
-                        kskip = 1;
+                        kreset = 1;
                         continue;
                 }
                 k = b & 0x7f;
@@ -813,6 +820,16 @@ WORD dsk;
                         tbval[i] = 0;
                 }
         return (LONG)fdcmd(2L);
+}
+
+/* the power switch: what the track buffers hold written back, the
+   diskette out, and off (lbiosa.s).  If the Lisa is still on, CP/M
+   goes on, with all on the disks. */
+shutdown()
+{
+        ejectdsk(0);
+        flush();
+        poweroff();
 }
 
 /************************************************************************/

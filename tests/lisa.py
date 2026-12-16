@@ -37,14 +37,17 @@ BANNER = 'CP/M-68K 1.3 for the Lisa 2'
 PRO = 'C: ProFile, 4800K, CP/M-68K'      # its partition, listed at boot
 FL = 'RW, FREE SPACE:       118K'       # the diskette, as built
 PF = 'RW, FREE SPACE:     4,516K'       # the ProFile, as built
+OFF = 'The Lisa is off'                 # izlisa, when it switched off
 
 
-def case(script, expect, then=None, ram=1024, disks='floppy', pram='blank'):
+def case(script, expect, then=None, ram=1024, disks='floppy', pram='blank',
+         log=()):
     """a case: its script, the text the screen should have at the end, a
     script after starting again, the memory in K, the disks (floppy,
-    profile or both) and the parameter memory (blank, sony or zero)"""
+    profile or both), the parameter memory (blank, sony or zero) and what
+    izlisa should have said"""
     return dict(script=script, expect=expect, then=then, ram=ram,
-                disks=disks, pram=pram)
+                disks=disks, pram=pram, log=log)
 
 
 CASES = {
@@ -83,6 +86,15 @@ CASES = {
                       [PRO, 'A: ' + FL, 'C: RW, FREE SPACE:     4,488K'],
                       then='type=dir_c:x.68k| 300 type=c:x| 600', disks='both',
                       pram='sony'),
+    # the power switch: the Lisa is off, the diskette out, and what PIP
+    # wrote is there when it starts again
+    'off': case('type=pip_x.68k=stat.68k| 900 power 600',
+                ['A: X        68K', 'A: RW, FREE SPACE:        90K'],
+                then='type=dir_x.68k| 300 type=x| 600', log=[OFF]),
+    'prooff': case('type=pip_x.68k=stat.68k| 900 power 600',
+                   ['C: X        68K', 'C: RW, FREE SPACE:     4,488K'],
+                   then='type=dir_x.68k| 300 type=x| 600', disks='profile',
+                   log=[OFF]),
     # a parameter memory of zeros: device 0, the ProFile, 0 in BOOTDVCE
     'device0': case('type=stat| 600', [PRO, 'C: ' + PF],
                     disks='profile', pram='zero'),
@@ -151,7 +163,8 @@ def run(name, c, binary, romfile, out):
     izlisa(binary, romfile, c, c['script'], png, work)
     if c['then'] is not None:
         izlisa(binary, romfile, c, c['then'], png, work)
-    return screen.text(png) if os.path.exists(png) else []
+    log = open(os.path.join(work, 'izlisa.log')).read()
+    return (screen.text(png) if os.path.exists(png) else []), log
 
 
 def main():
@@ -179,9 +192,10 @@ def main():
         jobs = {n: pool.submit(run, n, c, binary, romfile, a.out)
                 for n, c in cases.items()}
         for n, job in jobs.items():
-            lines = job.result()
+            lines, log = job.result()
             text = '\n'.join(lines)
             missing = [t for t in cases[n]['expect'] if t not in text]
+            missing += [t for t in cases[n]['log'] if t not in log]
             if missing:
                 failed += 1
                 print('FAIL %s: no %s on the screen:' % (n, ', '.join(repr(m) for m in missing)))

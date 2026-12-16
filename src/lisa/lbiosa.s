@@ -499,6 +499,55 @@ _beep:	movem.l	d1-d7/a0-a6,-(a7)
 	movem.l	(a7)+,d1-d7/a0-a6
 	rts
 *
+*	poweroff(): switch the Lisa off, as the ROM's PowerOff does after
+*	the diskette is out: the floppy controller out of the shared memory
+*	(DIE), the contrast off as its CONOFF, a second for it, and the COPS
+*	command $21 (power off, timer off, clock on) through the ROM's
+*	COPSCMD.  Returns if the Lisa is still on two seconds later.
+*
+	.globl	_poweroff
+copscmd	.equ	$fe00a8
+_poweroff: movem.l d1-d7/a0-a6,-(a7)
+	lea	diskmem,a0
+	bsr	chkfdir
+	bcs	po1
+	move.b	#$89,(a0)	* DIE, taken when the go byte is 0: not
+	move.l	#$20000,d1	*   cmdchk, which waits for DSKDIAG, and the
+po0:	tst.b	(a0)		*   6504 looping in its ROM gives none
+	beq	po1
+	subq.l	#1,d1
+	bne	po0
+po1:	moveq	#-1,d0		* the contrast off
+	bsr	contrast
+	move.l	#$40000,d1	* about a second
+	bsr	tn1
+	moveq	#$21,d0
+	jsr	copscmd
+	move.l	#$80000,d1	* about two
+	bsr	tn1
+	move.l	#$80,d0		* still on: the ROM's contrast back
+	bsr	contrast
+	movem.l	(a7)+,d1-d7/a0-a6
+	rts
+*
+*	contrast: D0.B into the contrast latch, as the ROM's CONSET2: no stray
+*	data to the latch with the drivers off, port A out, the value, and
+*	the strobe, PB7.  The parallel port is left as it was.
+*
+contrast: lea	via2,a0
+	move.b	ddrb2(a0),d2
+	move.b	orb2(a0),d3
+	move.b	ddra2(a0),d4
+	move.b	#$84,ddrb2(a0)
+	move.b	#4,orb2(a0)
+	move.b	#$ff,ddra2(a0)
+	move.b	d0,ora2(a0)
+	bset	#7,orb2(a0)
+	move.b	d4,ddra2(a0)
+	move.b	d3,orb2(a0)
+	move.b	d2,ddrb2(a0)
+	rts
+*
 	.data
 _cpmbase: .dc.l	cpm		* lowest address of CP/M
 	.globl	_cpmend
