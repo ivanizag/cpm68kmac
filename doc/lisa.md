@@ -100,8 +100,9 @@ chooses the console font, which `tools/lisafont.py` writes for the Lisa
 - **EJECT** ejects the diskette, as on the Mac: `EJECT` or `EJECT A:`.
   When A: is the current drive, it waits for another diskette before CP/M
   goes on, and CP/M reads it as a new one.
-- **Apple-Shift-1** ejects the diskette whenever a program reads the
-  keyboard, as Command-Shift-1 on the Mac; the welcome message says so.
+- **Apple-Shift-1**, with the 1 above the Q or the keypad's, ejects the
+  diskette whenever a program reads the keyboard, as Command-Shift-1 on
+  the Mac; the welcome message says so.
   CP/M is not told: after putting in another diskette, press ^C at the
   prompt so that it reads the new one. The Office System's Apple-E is ^E
   here, which WordStar and others use. The Lisa 2's drive has no eject
