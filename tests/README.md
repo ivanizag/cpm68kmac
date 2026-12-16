@@ -188,7 +188,9 @@ diskette was built with (`build/lisa/FONT.S`). The cases:
   program with PIP, run it and find it after starting again; read the
   diskette as A:; start from it with a parameter memory of zeros;
 - from the diskette with a ProFile there: copy onto C:, the ProFile, run
-  the copy from there, and find it after starting again.
+  the copy from there, and find it after starting again;
+- from each: copy a program with PIP, press the power switch (`power`),
+  see izlisa say the Lisa is off, and find the copy after starting again.
 
 The Lisa boot
 ROM is Apple's: izlisa downloads it from Bitsavers the first time, into

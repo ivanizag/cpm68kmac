@@ -97,6 +97,10 @@ chooses the console font, which `tools/lisafont.py` writes for the Lisa
   compilers, editors, WordStar, dBASE II and the games, but SETUP and
   EJECT, which are the Mac's own. Its user area 10 of C: rebuilds the
   Lisa's CP/M, as on the Mac.
+- **The power switch** switches the Lisa off: the diskette comes out, and what CP/M still had to write is written
+  first. CP/M sees it when it reads the keyboard, at the prompt or in a
+  program that waits for a key; a program that doesn't, finishes first. A
+  file that a program has open and not closed is lost, as in any CP/M.
 
 ## Not yet
 
@@ -156,6 +160,18 @@ chooses the console font, which `tools/lisafont.py` writes for the Lisa
   are off during a transfer, as in the ROM.
 - **The beep** is the ROM's `TONE`, at `$FE00B8`, with the boot menu's
   pitch, length and volume.
+- **The power switch.** The COPS sends the reset code `$80 $FB` and waits
+  to be told to switch off. The BIOS does what the ROM's `PowerOff` does:
+  it ejects the diskette, after writing back the track buffers, sends the
+  floppy controller to loop in its ROM, out of the shared memory where the
+  parameter memory is (`$89`, DIE), turns the contrast off (`$FF` into the
+  latch, as `CONOFF`), waits a second, and sends the COPS the command `$21`,
+  power off, through the ROM's `COPSCMD`, at `$FE00A8`. The ROM waits for
+  DIE with its `CMDCHK`, which waits for DSKDIAG as well, and the
+  controller looping gives none: a timeout of seconds. The BIOS waits for
+  the go byte only. If the Lisa is still on two seconds later, CP/M goes
+  on with the contrast back, but the floppy drive gone until it starts
+  again.
 
 The sources: [Lisa Boot ROM Asm
 Listing](https://bitsavers.org/pdf/apple/lisa/firmware/Lisa_Boot_ROM_Asm_Listing.TEXT),
