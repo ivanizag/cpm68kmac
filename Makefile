@@ -83,7 +83,7 @@ BOOTTRKS = 5
 DISKFILES = $(DIST)/DISK1/PIP.REL $(DIST)/DISK1/STAT.REL $(DIST)/DISK1/SD.REL \
             $(DIST)/DISK1/INIT.REL $(DIST)/DISK1/DDT.REL $(DIST)/DISK1/DDT68000.68K \
             $(DIST)/DISK3/ED.REL $(DIST)/DISK2/DUMP.REL \
-            $(DIST)/DISK4/MORE.REL $(DIST)/DISK4/FIND.REL
+            $(DIST)/DISK4/MORE.REL $(DIST)/DISK4/FIND.REL $(B)/EJECT.68K
 DISKTEXT =
 endif
 # the Lisa's console font, apart from the Mac's FONT, so that one make can

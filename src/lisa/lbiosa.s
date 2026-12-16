@@ -100,6 +100,7 @@ cmd	.equ	2		* offsets into the shared memory: the function,
 drv	.equ	4		*   drive, side, sector, track (one movep.l),
 speed	.equ	12		*   speed,
 stat	.equ	16		*   status,
+diskin	.equ	$40		*   $FF while a diskette is clamped,
 dskbuf	.equ	$3e8		*   the tag (12 bytes) and the data
 dskdata	.equ	$400
 *
@@ -187,7 +188,7 @@ _fdcmd:	movem.l	d1-d7/a0-a4,-(a7)
 	move.b	#$80,drv(a0)	* the drive byte, alone
 	move.b	55(a7),cmd(a0)
 	move.b	#$81,(a0)
-	move.l	#$1800000,d2
+	move.l	#$180000,d2	* the ROM's EJCTTIME
 	bsr	chkfin
 	bcs	fdto
 	clr.l	d4
@@ -253,6 +254,16 @@ chkfdir: lea	via1,a3		* FDIR up from something before: clear it
 	bra	clrfdir
 ck1:	andi	#$fe,ccr
 	rts
+*
+*	fdin(): 1 if there is a diskette in the Sony, 0 if not
+*
+	.globl	_fdin
+_fdin:	clr.l	d0
+	lea	diskmem,a0
+	tst.b	diskin(a0)
+	beq	fi1
+	moveq	#1,d0
+fi1:	rts
 *
 *	prorw(fn, block, buf, fileid): read (fn 0) or write (fn 1) a block
 *	of the ProFile on the built-in parallel port.  The handshake is the

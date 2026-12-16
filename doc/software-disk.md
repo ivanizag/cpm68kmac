@@ -43,7 +43,7 @@ BASCOM and BDS C.
 Lisa 2: a 10MB ProFile, as a `.image`, with the same six drives,
 C: to H:, and the Lisa's CP/M in its first 64K, so the Lisa starts from it
 (see [CP/M-68K on the Lisa 2](lisa.md)). The programs are the same, but
-SETUP and EJECT, which are the Mac's own. DRI's nine distribution disks
+SETUP, which is the Mac's own. DRI's nine distribution disks
 are left out, to fit; they are on the Mac's disk. Each drive is as big as
 its files, and the room left, some 2MB, is shared among them as they are
 big: C: 1704K, D: 400K, E: 3952K, F: 1104K, G: 504K and H: 2000K. In user area 10 of C:, the sources are the
