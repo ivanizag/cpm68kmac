@@ -393,12 +393,13 @@ WORD k;
         return 0;
 }
 
-/* Apple-Shift-1 ejects the diskette, as Command-Shift-1 on the Mac:
-   whenever a program reads the keyboard, on the key going down, and it
-   never gives a character.  CP/M is not told: after putting in another
+/* Apple-Shift-1 ejects the diskette, as Command-Shift-1 on the Mac,
+   with the 1 above the Q or the keypad's: whenever a program reads the
+   keyboard, on the key going down, and it never gives a character.  CP/M is not told: after putting in another
    diskette, ^C at the prompt reads it (EJECT does that by itself).  The
    key codes are where the keys are, whatever the layout. */
 #define KEY1    0x74
+#define KEYPAD1 0x4d
 
 /* take what the COPS sent; kchar is the character of a key that went
    down, if there is one waiting */
@@ -431,7 +432,8 @@ kpoll()
                         continue;
                 }
                 if (!(b & 0x80)) continue;
-                if (k == KEY1 && (kmods & (CMDKEY | SHIFTKEY)) ==
+                if ((k == KEY1 || k == KEYPAD1) &&
+                    (kmods & (CMDKEY | SHIFTKEY)) ==
                     (CMDKEY | SHIFTKEY)) {
                         ejectdsk(0);
                         continue;

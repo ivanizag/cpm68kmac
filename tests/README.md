@@ -194,7 +194,8 @@ diskette was built with (`build/lisa/FONT.S`). The cases:
 - EJECT: from the diskette, eject it, see EJECT ask for another, put it
   back (`disk=`) and list it; from the ProFile, eject A:, then C:, which
   is no floppy, then A: again, which is empty; Apple-Shift-1, as the
-  welcome message says, the diskette back in, ^C and a listing.
+  welcome message says, and with the keypad's 1: the diskette back in, ^C
+  and a listing.
 
 The Lisa boot
 ROM is Apple's: izlisa downloads it from Bitsavers the first time, into

@@ -109,6 +109,10 @@ CASES = {
                      'type=dir_stat.68k| 300',
                      ['Apple-Shift-1 ejects the diskette', 'A>dir stat.68k',
                       'A: STAT     68K']),
+    # the same with the keypad's 1
+    'ejectpad': case('key=Apple+Shift+Pad1 300 disk=a.dc42 300 key=Apple+C 100 '
+                     'type=dir_stat.68k| 300',
+                     ['A>dir stat.68k', 'A: STAT     68K']),
     # a parameter memory of zeros: device 0, the ProFile, 0 in BOOTDVCE
     'device0': case('type=stat| 600', [PRO, 'C: ' + PF],
                     disks='profile', pram='zero'),
