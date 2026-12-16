@@ -23,6 +23,7 @@
 /* asm glue in lbiosa.s */
 extern WORD kbdget(), fdrw(), fdcmd(), fdinit(), prorw(), beep();
 extern WORD fdin();
+LONG ejectdsk();
 extern poweroff();
 
 extern LONG cpmbase;
@@ -392,6 +393,13 @@ WORD k;
         return 0;
 }
 
+/* Apple-Shift-1 ejects the diskette, as Command-Shift-1 on the Mac:
+   whenever a program reads the keyboard, on the key going down, and it
+   never gives a character.  CP/M is not told: after putting in another
+   diskette, ^C at the prompt reads it (EJECT does that by itself).  The
+   key codes are where the keys are, whatever the layout. */
+#define KEY1    0x74
+
 /* take what the COPS sent; kchar is the character of a key that went
    down, if there is one waiting */
 kpoll()
@@ -422,7 +430,13 @@ kpoll()
                         else kmods &= ~m;
                         continue;
                 }
-                if (b & 0x80) kchar = xlate(k, kmods);
+                if (!(b & 0x80)) continue;
+                if (k == KEY1 && (kmods & (CMDKEY | SHIFTKEY)) ==
+                    (CMDKEY | SHIFTKEY)) {
+                        ejectdsk(0);
+                        continue;
+                }
+                kchar = xlate(k, kmods);
         }
 }
 
@@ -902,6 +916,7 @@ biosinit()
         printd((WORD)(memtab.tpalen >> 10));
         prints("K\r\n");
         prints("The Apple key is Control, ESC is Clear or Apple-[\r\n");
+        prints("Apple-Shift-1 ejects the diskette\r\n");
         pfscan();
         /* started from the ProFile: on its first drive */
         if (BOOTDVCE != 1 && ndsk > NFLOP) bootdk = NFLOP;

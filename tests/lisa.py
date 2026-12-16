@@ -103,6 +103,12 @@ CASES = {
     'proeject': case('type=eject_a:| 300 type=eject| 300 type=eject_a:| 300',
                      ['C>eject a:', 'The disk in C: could not be ejected',
                       'There is no disk in A:'], disks='both'),
+    # Apple-Shift-1 ejects, as the welcome says (disk= waits for the drive
+    # to be empty, or stops the script); ^C reads the one put in
+    'ejectkey': case('key=Apple+Shift+1 300 disk=a.dc42 300 key=Apple+C 100 '
+                     'type=dir_stat.68k| 300',
+                     ['Apple-Shift-1 ejects the diskette', 'A>dir stat.68k',
+                      'A: STAT     68K']),
     # a parameter memory of zeros: device 0, the ProFile, 0 in BOOTDVCE
     'device0': case('type=stat| 600', [PRO, 'C: ' + PF],
                     disks='profile', pram='zero'),
