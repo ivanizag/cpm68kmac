@@ -213,6 +213,9 @@ clrscr()
         p = (LONG *)SCRNBASE;
         n = 32768 / 4;
         while (n-- > 0) *p++ = fill;
+        /* the video holds the last pixel of the page through the retrace:
+           black, or the retrace lines show (Hardware Manual, 4.2) */
+        *((BYTE *)SCRNBASE + 32767) |= 1;
         crow = ccol = 0;
 }
 

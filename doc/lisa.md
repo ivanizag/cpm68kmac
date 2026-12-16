@@ -130,6 +130,12 @@ chooses the console font, which `tools/lisafont.py` writes for the Lisa
   ROM's low memory, with its stack under it; the TPA starts at its end,
   which `tools/mklisa.py` writes into the BIOS (`_cpmend`), and stops at the
   screen.
+- **The screen.** The video keeps the last pixel of the page, bit 0 of its
+  32768th byte (past the 364 lines shown), through the vertical retrace: it
+  must be black, or the retrace shows as diagonal lines (the
+  [Lisa Hardware Manual](https://bitsavers.org/pdf/apple/lisa/hardware/Lisa_Hardware_Manual_Sep82.pdf),
+  4.2; the boot ROM rewrites those last 4 words for it too). Clearing the
+  screen sets it again.
 - **The keyboard.** The keyboard COPS sends a byte on VIA1 for each key
   that goes down or up, and the ROM leaves its interrupt (CA1, level 2) on.
   The BIOS takes the level 2 vector and queues the bytes; the key codes go
@@ -159,7 +165,9 @@ chooses the console font, which `tools/lisafont.py` writes for the Lisa
 
 The sources: [Lisa Boot ROM Asm
 Listing](https://bitsavers.org/pdf/apple/lisa/firmware/Lisa_Boot_ROM_Asm_Listing.TEXT),
-revision H, and izlisa's notes on the hardware
+revision H, the [Lisa Hardware
+Manual](https://bitsavers.org/pdf/apple/lisa/hardware/Lisa_Hardware_Manual_Sep82.pdf)
+of September 1982, and izlisa's notes on the hardware
 ([plan.md](https://github.com/ivanizag/izlisa/blob/main/doc/plan.md)).
 
 ## Testing it
