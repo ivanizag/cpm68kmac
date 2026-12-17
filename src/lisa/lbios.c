@@ -216,9 +216,12 @@ clrscr()
         p = (LONG *)SCRNBASE;
         n = 32768 / 4;
         while (n-- > 0) *p++ = fill;
-        /* the video holds the last pixel of the page through the retrace:
-           black, or the retrace lines show (Hardware Manual, 4.2) */
-        *((BYTE *)SCRNBASE + 32767) |= 1;
+        /* the last 4 words of the page, below the 364 lines shown, are
+           read at the start of the retrace and its last pixel is held
+           through it: all black, or the retrace lines show (Hardware
+           Manual, 4.2; the ROM's INVTST rewrote the same 4 words) */
+        p = (LONG *)(SCRNBASE + 32760L);
+        p[0] = p[1] = -1L;
         crow = ccol = 0;
 }
 
