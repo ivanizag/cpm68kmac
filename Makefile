@@ -299,8 +299,8 @@ $(B)/CPM.SYS: $(B)/BIOSA.O $(B)/BIOS.O $(B)/FONT.O $(B)/KEYS.O $(B)/VERSION.O
 	test -s $@
 	python3 tools/dri.py info $@
 
-$(B)/BOOTTRK.BIN: tools/mkdisk.py $(B)/BOOT.O $(B)/CPM.SYS
-	python3 tools/mkdisk.py $(B)/BOOT.O $(B)/CPM.SYS $@ $(BOOTTRKS)
+$(B)/BOOTTRK.BIN: tools/mkdisk.py $(B)/BOOT.O $(B)/CPM.SYS $(B)/FONT.O
+	python3 tools/mkdisk.py $(B)/BOOT.O $(B)/CPM.SYS $(B)/FONT.O $@ $(BOOTTRKS)
 endif
 
 # what was chosen for the disk, remade on every run but changed only when

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Try the 400K disk on the Macintosh 128K and 512K, and starting from the
-external drive, in izmac.
+"""Try the 400K disk on the Macintosh 128K, 512K and 512Ke, and starting from
+the external drive, in izmac.
 
     tests/disk400.py --izmac PATH/TO/headless [--no-build] [--jobs N] [CASE...]
 
@@ -16,8 +16,8 @@ each in build/disk400run/NAME, with the screen it ended on.  CASE names
 choose some of them.
 
 Needs izmac 1.6 or later, for -model.  The ROMs are found or downloaded as
-tests/macrom.py does: the 128K's and the 512K's, and the Plus's, on which
-the 400K disk starts too.  The exit status is 0 when everything passed.
+tests/macrom.py does: the 128K's and the 512K's, and the Plus's, which the
+512Ke has too.  The exit status is 0 when everything passed.
 """
 import argparse, concurrent.futures, os, shutil, subprocess, sys
 
@@ -48,6 +48,12 @@ CASES = {
              [BANNER, 'A: PIP      68K', 'A: RW, FREE SPACE:']),
     'plus': ('plus', r'dir\r\wstat\r\w', None,
              [BANNER, 'A: PIP      68K', 'A: RW, FREE SPACE:']),
+    # the 800K disk needs 1MB, and says so; the 400K one starts there
+    '512ke800': ('512ke', r'dir\r\w', None,
+                 ['Not enough memory: CP/M-68K needs a Macintosh with 1MB.',
+                  'With 512K, use the 400K disk: cpm68kmac_400.dsk']),
+    '512ke': ('512ke', r'dir\r\wstat\r\w', None,
+              [BANNER, 'A: PIP      68K', 'A: RW, FREE SPACE:']),
     # started from the external drive, A: is that one: SETUP saves there
     'external': ('plus', r'dir\r\wsetup\r\w\wb\ws\w\w', r'dir\r\w',
                  [EXTERNAL, 'Keyboard US, black background', 'PIP      68K']),
@@ -56,7 +62,7 @@ CASES = {
 }
 # the cases on the 800K disk, cpm68kmac.dsk, and those started from the
 # external drive
-ON800 = {'external'}
+ON800 = {'external', '512ke800'}
 FROM_EXTERNAL = {'external', 'external400'}
 
 
@@ -80,7 +86,7 @@ def run(name, model, keys, then, binary, out):
         size = os.path.getsize(os.path.join(work, 'a.dsk'))
         open(os.path.join(work, 'empty.dsk'), 'wb').truncate(size)
         disks = ['empty.dsk', 'a.dsk']
-    rom = macrom.rom(model=model)
+    rom = macrom.rom(model='plus' if model == '512ke' else model)
     png = os.path.join(work, 'screen.png')
     izmac(binary, rom, model, keys, png, work, disks)
     if then is not None:

@@ -147,7 +147,7 @@ tests/disk400.py --izmac PATH/TO/headless [CASE...]
 ```
 
 This checks `cpm68kmac_400.dsk` (`make disk400`) on the models of izmac 1.6:
-the 128K, the 512K and the Plus. Each case starts the model from a copy of
+the 128K, the 512K, the 512Ke and the Plus. Each case starts the model from a copy of
 the disk, types commands and reads the screen back with
 [screen.py](screen.py), as the software disk's test below does. On the 128K
 it lists the disk, copies a file with PIP and runs the copy, writes a file
@@ -157,7 +157,8 @@ from a Floppy Emu: the 800K disk on the Plus and the 400K one on the 128K,
 which have to make the external drive A: and save the settings there. izmac
 keeps a disk with no boot blocks out of the internal drive until the Finder
 runs, which it never does here, so an empty image in the internal drive
-leaves it empty. The ROMs of the 128K and the 512K are downloaded and kept
+leaves it empty. On the 512Ke, which has the drive for it but not the
+memory, the 800K disk has to say that it needs 1MB. The ROMs of the 128K and the 512K are downloaded and kept
 as the Plus's is ([macrom.py](macrom.py)). The cases leave their screens in
 `build/disk400run/NAME`.
 
