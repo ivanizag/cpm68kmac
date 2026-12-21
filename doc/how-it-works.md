@@ -20,6 +20,11 @@ else (the console, the serial ports, the disk cache) is new code.
    code: it asks the ROM's `.Sony` driver to read `CPM.SYS` from the boot
    tracks to `$E8000`, clears its bss, and jumps to it. It never returns to
    the ROM, so the Finder and the System file are never loaded.
+   Before all that it compares the end of CP/M with the start of the screen
+   (`ScrnBase`), and with less than 1MB it shows that there is not enough
+   memory and stops. Without the check a 512Ke would start: its memory
+   repeats every 512K, so `$E8000` is `$68000`, but the TPA would run over
+   the low memory of the Mac.
 2. `CPMLIB`'s entry point calls `_init` in
    [src/bios/biosa.s](../src/bios/biosa.s). It installs the BIOS on `TRAP #3`,
    hooks the ROM keyboard driver, and calls `biosinit` in
@@ -32,7 +37,8 @@ else (the console, the serial ports, the disk cache) is new code.
    SCSI disk (see "Booting from a SCSI disk" below).
 
 [tools/mkdisk.py](../tools/mkdisk.py) builds the boot tracks: the 1K of boot
-blocks, with the address and size of `CPM.SYS` patched in, followed by
+blocks, with the address and size of `CPM.SYS` patched in and the message
+for a Mac with not enough memory added, with its glyphs, followed by
 `CPM.SYS` itself.
 
 ### Booting on a Macintosh 128K or 512K

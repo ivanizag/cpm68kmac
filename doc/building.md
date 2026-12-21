@@ -161,8 +161,8 @@ and compares it with `cpm68kmac.dsk`. It needs the `-insert` option of izmac's
 headless frontend. `tests/softhd.py` runs programs from each drive of the
 software disk and reads what they write back from the screen. With
 `--make`, it also rebuilds CP/M on C: and compares the result.
-`tests/disk400.py` starts the 400K disk on izmac's 128K, 512K and Plus, and
-needs izmac 1.6 or later. `tests/lisa.py` starts the Lisa diskette in the
+`tests/disk400.py` starts the 400K disk on izmac's 128K, 512K, 512Ke and
+Plus, sees that the 800K disk asks for 1MB on the 512Ke, and needs izmac 1.6 or later. `tests/lisa.py` starts the Lisa diskette in the
 [izlisa](https://github.com/ivanizag/izlisa) emulator, whose headless
 frontend downloads the Lisa boot ROM itself.
 

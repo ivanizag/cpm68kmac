@@ -2,10 +2,11 @@
 
 **Machine.** A Macintosh Plus with 1MB of memory or more, its 800K floppy
 drives, and SCSI disks. CP/M sits at `$E8000`, just under 1MB; the TPA runs
-from the top of the Mac system heap up to CP/M, about 900K.
+from the top of the Mac system heap up to CP/M, about 900K. With less than
+1MB, as on a 512Ke, it says that there is not enough memory and stops.
 
 The 400K disk (`cpm68kmac_400.dsk`, `make disk400`) is for the Macintosh 128K
-and 512K, with the 64K ROM and a 400K drive, and starts on a Plus too. CP/M
+and 512K, with the 64K ROM and a 400K drive, and starts on a 512Ke and a Plus too. CP/M
 sits just under the screen of a 128K, from about `$F900` to `$1A700`, and
 the TPA, from the system heap up to it, is about 40K. That BIOS has no
 SCSI disks and one track buffer instead of four, and BIOS 53 and 54 return
